@@ -912,9 +912,25 @@
     <string name="pref_all_apps_search_bar_background">Show background behind search bar</string>
     <string name="work_profile_tab_container_background_label">Show background behind tabs</string>
 
-    <!-- HiddenAppsPreferences -->
-    <string name="hide_from_drawer">Hide from app drawer</string>
+    <!-- HiddenAppsPreferences & FrozenAppsPreferences (Root) -->
     <string name="hidden_apps_label_with_count">Hidden apps (%1$d)</string>
+    <string name="frozen_apps_label">Frozen apps</string>
+    <string name="frozen_apps_label_with_count">Frozen apps (%1$d)</string>
+    <string name="action_hide_app">Hide app</string>
+    <string name="action_unhide_app">Unhide</string>
+    <string name="action_freeze_app">Freeze app</string>
+    <string name="action_unfreeze_app">Unfreeze</string>
+    <string name="root_hide_warning">Warning: Root hiding (pm hide) disables the app system-wide — it will not run in background or send notifications until unhidden.</string>
+    <string name="root_freeze_warning">Frozen apps are disabled system-wide (pm disable-user) and cannot run until unfrozen.</string>
+    <string name="root_required_hide">Root required to hide/unhide apps</string>
+    <string name="root_required_freeze">Root required to freeze/unfreeze apps</string>
+    <string name="app_hidden_toast">Hidden %1$s</string>
+    <string name="app_unhidden_toast">Unhidden %1$s</string>
+    <string name="app_frozen_toast">Frozen %1$s</string>
+    <string name="app_unfrozen_toast">Unfrozen %1$s</string>
+    <string name="currently_hidden_apps">Currently hidden</string>
+    <string name="currently_frozen_apps">Currently frozen</string>
+    <string name="installed_apps_label">Installed apps</string>
     <plurals name="apps_count">
         <item quantity="one">%1$d app</item>
         <item quantity="other">%1$d apps</item>

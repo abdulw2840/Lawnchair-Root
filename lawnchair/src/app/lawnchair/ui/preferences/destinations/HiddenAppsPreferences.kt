@@ -16,193 +16,221 @@
 
 package app.lawnchair.ui.preferences.destinations
 
-import androidx.compose.animation.Crossfade
+import android.content.Context
+import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.widget.Toast
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.DropdownMenuGroup
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.MenuDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.core.graphics.drawable.toBitmap
 import app.lawnchair.preferences.getAdapter
 import app.lawnchair.preferences2.preferenceManager2
-import app.lawnchair.ui.OverflowMenuGrouped
+import app.lawnchair.root.RootHelperManager
 import app.lawnchair.ui.preferences.LocalIsExpandedScreen
 import app.lawnchair.ui.preferences.components.AppItem
 import app.lawnchair.ui.preferences.components.AppItemPlaceholder
 import app.lawnchair.ui.preferences.components.layout.PreferenceLazyColumn
 import app.lawnchair.ui.preferences.components.layout.PreferenceScaffold
 import app.lawnchair.ui.preferences.components.layout.preferenceGroupItems
-import app.lawnchair.util.App
-import app.lawnchair.util.appComparator
 import app.lawnchair.util.appsState
 import com.android.launcher3.R
 import com.android.launcher3.util.MSDLPlayerWrapper
 import com.google.android.msdl.data.model.MSDLToken
-import java.util.Comparator.comparing
+import kotlinx.coroutines.launch
+
+private data class ResolvedRootPackage(
+    val packageName: String,
+    val label: String,
+    val icon: Bitmap,
+)
+
+private fun resolvePackageInfo(context: Context, packageName: String): ResolvedRootPackage {
+    val pm = context.packageManager
+    val flags = PackageManager.MATCH_DISABLED_COMPONENTS or PackageManager.MATCH_UNINSTALLED_PACKAGES
+    return runCatching {
+        val ai = pm.getApplicationInfo(packageName, flags)
+        val label = pm.getApplicationLabel(ai).toString()
+        val icon = pm.getApplicationIcon(ai).toBitmap(96, 96)
+        ResolvedRootPackage(packageName, label, icon)
+    }.getOrElse {
+        val fallbackIcon = pm.defaultActivityIcon.toBitmap(96, 96)
+        ResolvedRootPackage(packageName, packageName, fallbackIcon)
+    }
+}
 
 @Composable
 fun HiddenAppsPreferences(
     modifier: Modifier = Modifier,
 ) {
-    val mMSDLPlayerWrapper = MSDLPlayerWrapper.INSTANCE.get(LocalContext.current)
-    val adapter = preferenceManager2().hiddenApps.getAdapter()
-    val hiddenApps by adapter.state
-    val pageTitle =
-        if (hiddenApps.isEmpty()) {
-            stringResource(id = R.string.hidden_apps_label)
-        } else {
-            stringResource(id = R.string.hidden_apps_label_with_count, hiddenApps.size)
+    val adapter = preferenceManager2().rootHiddenApps.getAdapter()
+    val hiddenPackages by adapter.state
+    val pageTitle = if (hiddenPackages.isEmpty()) {
+        stringResource(id = R.string.hidden_apps_label)
+    } else {
+        stringResource(id = R.string.hidden_apps_label_with_count, hiddenPackages.size)
+    }
+    RootAppManagementScreen(
+        pageTitle = pageTitle,
+        warningRes = R.string.root_hide_warning,
+        activeHeadingRes = R.string.currently_hidden_apps,
+        activeActionRes = R.string.action_unhide_app,
+        inactiveActionRes = R.string.action_hide_app,
+        failureToastRes = R.string.root_required_hide,
+        activePackages = hiddenPackages,
+        onUpdatePackages = { adapter.onChange(it) },
+        onExecuteRoot = { root, pkg, enableAction -> root.hideAppWithRoot(pkg, enableAction) },
+        modifier = modifier,
+    )
+}
+
+@Composable
+fun FrozenAppsPreferences(
+    modifier: Modifier = Modifier,
+) {
+    val adapter = preferenceManager2().rootFrozenApps.getAdapter()
+    val frozenPackages by adapter.state
+    val pageTitle = if (frozenPackages.isEmpty()) {
+        stringResource(id = R.string.frozen_apps_label)
+    } else {
+        stringResource(id = R.string.frozen_apps_label_with_count, frozenPackages.size)
+    }
+    RootAppManagementScreen(
+        pageTitle = pageTitle,
+        warningRes = R.string.root_freeze_warning,
+        activeHeadingRes = R.string.currently_frozen_apps,
+        activeActionRes = R.string.action_unfreeze_app,
+        inactiveActionRes = R.string.action_freeze_app,
+        failureToastRes = R.string.root_required_freeze,
+        activePackages = frozenPackages,
+        onUpdatePackages = { adapter.onChange(it) },
+        onExecuteRoot = { root, pkg, enableAction -> root.freezeApp(pkg, enableAction) },
+        modifier = modifier,
+    )
+}
+
+@Composable
+private fun RootAppManagementScreen(
+    pageTitle: String,
+    @StringRes warningRes: Int,
+    @StringRes activeHeadingRes: Int,
+    @StringRes activeActionRes: Int,
+    @StringRes inactiveActionRes: Int,
+    @StringRes failureToastRes: Int,
+    activePackages: Set<String>,
+    onUpdatePackages: (Set<String>) -> Unit,
+    onExecuteRoot: suspend (RootHelperManager, String, Boolean) -> Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val msdl = MSDLPlayerWrapper.INSTANCE.get(context)
+    val scope = rememberCoroutineScope()
+    val rootManager = remember { RootHelperManager.INSTANCE.get(context) }
+
+    val apps by appsState()
+    val resolvedActive = remember(activePackages) {
+        activePackages
+            .map { resolvePackageInfo(context, it) }
+            .sortedBy { it.label.lowercase() }
+    }
+    val installedAvailable = remember(apps, activePackages) {
+        apps.filter {
+            val pkg = it.key.componentName.packageName
+            pkg != context.packageName && pkg !in activePackages
         }
-    val apps by appsState(comparator = hiddenAppsComparator(hiddenApps))
+    }
+
+    fun togglePackage(pkg: String, enableAction: Boolean) {
+        msdl.playToken(MSDLToken.TAP_MEDIUM_EMPHASIS)
+        scope.launch {
+            val ok = onExecuteRoot(rootManager, pkg, enableAction)
+            if (ok) {
+                val updated = activePackages.toMutableSet()
+                if (enableAction) updated.add(pkg) else updated.remove(pkg)
+                onUpdatePackages(updated)
+            } else {
+                Toast.makeText(context, context.getString(failureToastRes), Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
     val state = rememberLazyListState()
     PreferenceScaffold(
         label = pageTitle,
-        actions = {
-            if (apps.isNotEmpty()) {
-                ListSortingOptions(
-                    originalList = apps,
-                    filteredList = hiddenApps,
-                    onUpdateList = {
-                        adapter.onChange(it)
-                    },
-                )
-            }
-        },
         modifier = modifier,
         isExpandedScreen = LocalIsExpandedScreen.current,
-    ) {
-        Crossfade(targetState = apps.isNotEmpty(), label = "") { present ->
-            if (present) {
-                PreferenceLazyColumn(it, state = state) {
-                    val toggleHiddenApp = { app: App ->
-                        val key = app.key.toString()
-                        val newSet = apps.asSequence()
-                            .filter { hiddenApps.contains(it.key.toString()) }
-                            .map { it.key.toString() }
-                            .toMutableSet()
-                        val isHidden = !hiddenApps.contains(key)
-                        if (isHidden) newSet.add(key) else newSet.remove(key)
-                        adapter.onChange(newSet)
-                    }
-                    preferenceGroupItems(
-                        items = apps,
-                        isFirstChild = true,
-                    ) { _, app ->
-                        AppItem(
-                            app = app,
-                            onClick = {
-                                mMSDLPlayerWrapper.playToken(MSDLToken.TAP_MEDIUM_EMPHASIS)
-                                toggleHiddenApp(app)
-                            },
-                        ) {
-                            Checkbox(
-                                checked = hiddenApps.contains(app.key.toString()),
-                                onCheckedChange = null,
-                            )
-                        }
-                    }
+    ) { padding ->
+        PreferenceLazyColumn(padding, state = state) {
+            item {
+                Text(
+                    text = stringResource(id = warningRes),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                )
+            }
+
+            if (resolvedActive.isNotEmpty()) {
+                preferenceGroupItems(
+                    items = resolvedActive,
+                    isFirstChild = false,
+                    heading = { stringResource(id = activeHeadingRes) },
+                    key = { _, item -> "active_${item.packageName}" },
+                ) { _, item ->
+                    AppItem(
+                        label = item.label,
+                        icon = item.icon,
+                        onClick = { togglePackage(item.packageName, false) },
+                        endWidget = {
+                            TextButton(onClick = { togglePackage(item.packageName, false) }) {
+                                Text(text = stringResource(id = activeActionRes))
+                            }
+                        },
+                    )
+                }
+            }
+
+            if (apps.isNotEmpty()) {
+                preferenceGroupItems(
+                    items = installedAvailable,
+                    isFirstChild = false,
+                    heading = { stringResource(id = R.string.installed_apps_label) },
+                    key = { _, app -> "installed_${app.key}" },
+                ) { _, app ->
+                    val pkg = app.key.componentName.packageName
+                    AppItem(
+                        app = app,
+                        onClick = { togglePackage(pkg, true) },
+                        endWidget = {
+                            TextButton(onClick = { togglePackage(pkg, true) }) {
+                                Text(text = stringResource(id = inactiveActionRes))
+                            }
+                        },
+                    )
                 }
             } else {
-                PreferenceLazyColumn(it, enabled = false) {
-                    preferenceGroupItems(
-                        count = 20,
-                        isFirstChild = true,
-                    ) {
-                        AppItemPlaceholder {
-                            Spacer(Modifier.width(24.dp))
-                        }
+                preferenceGroupItems(
+                    count = 15,
+                    isFirstChild = false,
+                ) {
+                    AppItemPlaceholder {
+                        Spacer(Modifier.width(24.dp))
                     }
                 }
             }
         }
     }
-}
-
-@Composable
-private fun ListSortingOptions(
-    originalList: List<App>,
-    filteredList: Set<String>,
-    onUpdateList: (Set<String>) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val mMSDLPlayerWrapper = MSDLPlayerWrapper.INSTANCE.get(LocalContext.current)
-    OverflowMenuGrouped(modifier) {
-        DropdownMenuGroup(
-            shapes = MenuDefaults.groupShape(0, 2),
-        ) {
-            DropdownMenuItem(
-                onClick = {
-                    mMSDLPlayerWrapper.playToken(MSDLToken.TAP_MEDIUM_EMPHASIS)
-                    val inverseSelection = originalList
-                        .map { it.key.toString() }
-                        .filter { !filteredList.contains(it) }
-                        .toSet()
-                    onUpdateList(inverseSelection)
-                    hideMenu()
-                },
-                text = {
-                    Text(stringResource(R.string.inverse_selection))
-                },
-            )
-            val originalKeys = originalList
-                .map { it.key.toString() }
-                .toSet()
-            val selectedAll = originalKeys == filteredList
-            DropdownMenuItem(
-                onClick = {
-                    onUpdateList(
-                        if (selectedAll) {
-                            emptySet()
-                        } else {
-                            originalList
-                                .map { it.key.toString() }
-                                .toSet()
-                        },
-                    )
-                    mMSDLPlayerWrapper.playToken(MSDLToken.TAP_MEDIUM_EMPHASIS)
-                    hideMenu()
-                },
-                text = {
-                    Text(
-                        stringResource(if (selectedAll) R.string.deselect_all else R.string.select_all),
-                    )
-                },
-            )
-        }
-
-        Spacer(Modifier.height(MenuDefaults.GroupSpacing))
-
-        DropdownMenuGroup(
-            shapes = MenuDefaults.groupShape(1, 2),
-        ) {
-            DropdownMenuItem(
-                onClick = {
-                    mMSDLPlayerWrapper.playToken(MSDLToken.SUCCESS)
-                    onUpdateList(
-                        emptySet(),
-                    )
-                },
-                text = {
-                    Text(stringResource(R.string.action_reset))
-                },
-            )
-        }
-    }
-}
-
-@Composable
-fun hiddenAppsComparator(hiddenApps: Set<String>): Comparator<App> = remember {
-    comparing<App, Int> {
-        if (hiddenApps.contains(it.key.toString())) 0 else 1
-    }.then(appComparator)
 }

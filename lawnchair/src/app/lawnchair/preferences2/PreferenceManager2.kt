@@ -50,7 +50,6 @@ import app.lawnchair.theme.color.ColorOption
 import app.lawnchair.theme.color.ColorStyle
 import app.lawnchair.ui.popup.LauncherOptionsPopup
 import app.lawnchair.ui.popup.toOptionOrderString
-import app.lawnchair.ui.preferences.components.HiddenAppsInSearch
 import app.lawnchair.ui.preferences.data.liveinfo.LiveInformationManager
 import app.lawnchair.util.kotlinxJson
 import app.lawnchair.views.overlay.FullScreenOverlayMode
@@ -332,8 +331,13 @@ class PreferenceManager2 @Inject constructor(
         defaultValue = ColorOption.fromString(context.getString(R.string.config_default_accent_color)),
     )
 
-    val hiddenApps = preference(
-        key = stringSetPreferencesKey(name = "hidden_apps"),
+    val rootHiddenApps = preference(
+        key = stringSetPreferencesKey(name = "root_hidden_apps"),
+        defaultValue = setOf(),
+    )
+
+    val rootFrozenApps = preference(
+        key = stringSetPreferencesKey(name = "root_frozen_apps"),
         defaultValue = setOf(),
     )
 
@@ -452,12 +456,6 @@ class PreferenceManager2 @Inject constructor(
     val appDrawerHapticFeedback = preference(
         key = booleanPreferencesKey(name = "app_drawer_haptic_feedback"),
         defaultValue = context.resources.getBoolean(R.bool.config_default_app_drawer_haptic_feedback),
-    )
-
-    val hiddenAppsInSearch = preference(
-        key = stringPreferencesKey(name = "hidden_apps_in_search"),
-        defaultValue = HiddenAppsInSearch.NEVER,
-        onSet = { reloadHelper.recreate() },
     )
 
     val searchAlgorithm = preference(

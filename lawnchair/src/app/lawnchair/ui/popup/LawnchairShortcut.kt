@@ -22,13 +22,16 @@ import android.view.View
 import android.widget.Toast
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.lifecycleScope
 import app.lawnchair.LawnchairLauncher
 import app.lawnchair.override.CustomizeAppDialog
 import app.lawnchair.preferences2.PreferenceManager2
 import app.lawnchair.preferences2.firstCached
+import app.lawnchair.root.RootHelperManager
 import app.lawnchair.ui.preferences.PreferenceActivity
 import app.lawnchair.ui.preferences.navigation.AppDrawerAppListToFolder
 import app.lawnchair.views.ComposeBottomSheet
+import kotlinx.coroutines.launch
 import com.android.launcher3.AbstractFloatingView
 import com.android.launcher3.LauncherSettings.Favorites.ITEM_TYPE_APPLICATION
 import com.android.launcher3.LauncherSettings.Favorites.ITEM_TYPE_TASK
@@ -189,6 +192,109 @@ class LawnchairShortcut {
             }
 
             PauseApps(activity, itemInfo, originalView)
+        }
+
+        val HIDE_APP = SystemShortcut.Factory { activity: LawnchairLauncher, itemInfo: ItemInfo, originalView: View ->
+            val packageName = itemInfo.targetComponent?.packageName ?: return@Factory null
+            if (itemInfo.itemType != ITEM_TYPE_APPLICATION || packageName == activity.packageName) {
+                return@Factory null
+            }
+            HideApp(activity, itemInfo, originalView)
+        }
+
+        val FREEZE_APP = SystemShortcut.Factory { activity: LawnchairLauncher, itemInfo: ItemInfo, originalView: View ->
+            val packageName = itemInfo.targetComponent?.packageName ?: return@Factory null
+            if (itemInfo.itemType != ITEM_TYPE_APPLICATION || packageName == activity.packageName) {
+                return@Factory null
+            }
+            FreezeApp(activity, itemInfo, originalView)
+        }
+
+        private fun performRootAppAction(
+            launcher: LawnchairLauncher,
+            itemInfo: ItemInfo,
+            successToastRes: Int,
+            failureToastRes: Int,
+            execute: suspend (RootHelperManager, String) -> Boolean,
+            updatePref: suspend (PreferenceManager2, String) -> Unit,
+        ) {
+            val packageName = itemInfo.targetComponent?.packageName ?: return
+            val appLabel = runCatching {
+                val ai = launcher.packageManager.getApplicationInfo(packageName, 0)
+                launcher.packageManager.getApplicationLabel(ai).toString()
+            }.getOrDefault(packageName)
+
+            AbstractFloatingView.closeAllOpenViews(launcher)
+            launcher.lifecycleScope.launch {
+                val rootManager = RootHelperManager.INSTANCE.get(launcher)
+                val ok = execute(rootManager, packageName)
+                if (ok) {
+                    updatePref(PreferenceManager2.getInstance(launcher), packageName)
+                    Toast.makeText(
+                        launcher,
+                        launcher.getString(successToastRes, appLabel),
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                } else {
+                    Toast.makeText(
+                        launcher,
+                        launcher.getString(failureToastRes),
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                }
+            }
+        }
+    }
+
+    class HideApp(
+        private val launcher: LawnchairLauncher,
+        itemInfo: ItemInfo,
+        originalView: View,
+    ) : SystemShortcut<LawnchairLauncher>(
+        R.drawable.ic_visibility_off,
+        R.string.action_hide_app,
+        launcher,
+        itemInfo,
+        originalView,
+    ) {
+        override fun onClick(view: View) {
+            performRootAppAction(
+                launcher = launcher,
+                itemInfo = mItemInfo,
+                successToastRes = R.string.app_hidden_toast,
+                failureToastRes = R.string.root_required_hide,
+                execute = { root, pkg -> root.hideAppWithRoot(pkg, true) },
+                updatePref = { prefs2, pkg ->
+                    val current = prefs2.rootHiddenApps.firstCached()
+                    prefs2.rootHiddenApps.set(current + pkg)
+                },
+            )
+        }
+    }
+
+    class FreezeApp(
+        private val launcher: LawnchairLauncher,
+        itemInfo: ItemInfo,
+        originalView: View,
+    ) : SystemShortcut<LawnchairLauncher>(
+        R.drawable.ic_ac_unit,
+        R.string.action_freeze_app,
+        launcher,
+        itemInfo,
+        originalView,
+    ) {
+        override fun onClick(view: View) {
+            performRootAppAction(
+                launcher = launcher,
+                itemInfo = mItemInfo,
+                successToastRes = R.string.app_frozen_toast,
+                failureToastRes = R.string.root_required_freeze,
+                execute = { root, pkg -> root.freezeApp(pkg, true) },
+                updatePref = { prefs2, pkg ->
+                    val current = prefs2.rootFrozenApps.firstCached()
+                    prefs2.rootFrozenApps.set(current + pkg)
+                },
+            )
         }
     }
 

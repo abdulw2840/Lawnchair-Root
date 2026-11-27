@@ -31,6 +31,21 @@ class RootHelperManager(private val context: Context) {
 
     suspend fun isAvailable() = isAvailableDeferred.await()
 
+    suspend fun hideAppWithRoot(packageName: String, hide: Boolean): Boolean = withContext(Dispatchers.IO) {
+        if (!isAvailable()) return@withContext false
+        val primary = if (hide) "pm hide $packageName" else "pm unhide $packageName"
+        val ok = runCatching { Shell.cmd(primary).exec().isSuccess }.getOrDefault(false)
+        if (ok) return@withContext true
+        val fallback = if (hide) "pm disable-user --user 0 $packageName" else "pm enable $packageName"
+        runCatching { Shell.cmd(fallback).exec().isSuccess }.getOrDefault(false)
+    }
+
+    suspend fun freezeApp(packageName: String, freeze: Boolean): Boolean = withContext(Dispatchers.IO) {
+        if (!isAvailable()) return@withContext false
+        val cmd = if (freeze) "pm disable-user --user 0 $packageName" else "pm enable $packageName"
+        runCatching { Shell.cmd(cmd).exec().isSuccess }.getOrDefault(false)
+    }
+
     @Throws(RootNotAvailableException::class)
     suspend fun getService(): IRootHelper {
         prefs.autoLaunchRoot.set(isAvailable())

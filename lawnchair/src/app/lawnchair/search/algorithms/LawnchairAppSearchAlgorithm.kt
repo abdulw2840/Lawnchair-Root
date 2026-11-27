@@ -26,9 +26,6 @@ class LawnchairAppSearchAlgorithm(context: Context) : LawnchairSearchAlgorithm(c
     // todo maybe use D.I.?
     private val searchTargetFactory = SearchTargetFactory(context)
 
-    private var hiddenApps: Set<String> = setOf()
-
-    private var hiddenAppsInSearch = ""
     private var enableFuzzySearch = false
     private var maxResultsCount = 5
 
@@ -42,12 +39,6 @@ class LawnchairAppSearchAlgorithm(context: Context) : LawnchairSearchAlgorithm(c
     init {
         prefs2.enableFuzzySearch.onEach(launchIn = coroutineScope) {
             enableFuzzySearch = it
-        }
-        prefs2.hiddenApps.onEach(launchIn = coroutineScope) {
-            hiddenApps = it
-        }
-        prefs2.hiddenAppsInSearch.onEach(launchIn = coroutineScope) {
-            hiddenAppsInSearch = it
         }
         prefs2.maxAppSearchResultCount.onEach(launchIn = coroutineScope) {
             maxResultsCount = it
@@ -80,9 +71,9 @@ class LawnchairAppSearchAlgorithm(context: Context) : LawnchairSearchAlgorithm(c
         query: String,
     ): ArrayList<BaseAllAppsAdapter.AdapterItem> {
         val appResults = if (enableFuzzySearch) {
-            SearchUtils.fuzzySearch(apps, query, maxResultsCount, hiddenApps, hiddenAppsInSearch)
+            SearchUtils.fuzzySearch(apps, query, maxResultsCount)
         } else {
-            SearchUtils.normalSearch(apps, query, maxResultsCount, hiddenApps, hiddenAppsInSearch)
+            SearchUtils.normalSearch(apps, query, maxResultsCount)
         }
 
         val searchTargets = mutableListOf<SearchTargetCompat>()

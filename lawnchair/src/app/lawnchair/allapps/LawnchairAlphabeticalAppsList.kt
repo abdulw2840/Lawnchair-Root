@@ -38,8 +38,6 @@ class LawnchairAlphabeticalAppsList<T>(
     DefaultLifecycleObserver
     where T : Context, T : ActivityContext {
 
-    private var hiddenApps: Set<String> = setOf()
-    private val prefs2 = PreferenceManager2.getInstance(context)
     private val prefs = PreferenceManager.getInstance(context)
 
     private val viewModel = FolderViewModel(
@@ -51,14 +49,6 @@ class LawnchairAlphabeticalAppsList<T>(
     init {
         context.launcher.deviceProfile.inv.addOnChangeListener(this)
         (context as? LifecycleOwner)?.lifecycle?.addObserver(this)
-        try {
-            prefs2.hiddenApps.onEach(launchIn = context.launcher.lifecycleScope) {
-                hiddenApps = it
-                onAppsUpdated()
-            }
-        } catch (t: Throwable) {
-            Log.w(TAG, "Failed to initialize hidden apps", t)
-        }
         observeFolders()
     }
 
@@ -79,8 +69,7 @@ class LawnchairAlphabeticalAppsList<T>(
     override fun updateItemFilter(itemFilter: Predicate<ItemInfo>?) {
         mItemFilter = Predicate { info ->
             require(info is AppInfo) { "`info` must be an instance of `AppInfo`." }
-            val componentKey = info.toComponentKey().toString()
-            (itemFilter?.test(info) != false) && !hiddenApps.contains(componentKey)
+            itemFilter?.test(info) != false
         }
         onAppsUpdated()
     }

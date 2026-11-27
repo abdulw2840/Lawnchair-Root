@@ -16,7 +16,6 @@ import app.lawnchair.preferences2.preferenceManager2
 import app.lawnchair.search.algorithms.LawnchairSearchAlgorithm
 import app.lawnchair.search.algorithms.engine.provider.web.CustomWebSearchProvider
 import app.lawnchair.ui.preferences.LocalNavController
-import app.lawnchair.ui.preferences.components.HiddenAppsInSearchPreference
 import app.lawnchair.ui.preferences.components.controls.ListPreference
 import app.lawnchair.ui.preferences.components.controls.ListPreferenceEntry
 import app.lawnchair.ui.preferences.components.controls.MainSwitchPreference
@@ -39,7 +38,6 @@ fun DrawerSearchPreference(
     val context = LocalContext.current
 
     val showDrawerSearchBar = !prefs2.hideAppDrawerSearchBar.getAdapter()
-    val hiddenApps = prefs2.hiddenApps.getAdapter().state.value
 
     MainSwitchPreference(
         adapter = showDrawerSearchBar,
@@ -47,9 +45,6 @@ fun DrawerSearchPreference(
         modifier = modifier,
     ) {
         PreferenceGroup(heading = stringResource(R.string.general_label)) {
-            if (hiddenApps.isNotEmpty()) {
-                HiddenAppsInSearchPreference()
-            }
             SwitchPreference(
                 adapter = prefs2.autoShowKeyboardInDrawer.getAdapter(),
                 label = stringResource(id = R.string.pref_search_auto_show_keyboard),
