@@ -22,28 +22,47 @@ import kotlinx.coroutines.withContext
 class RootHelperManager(private val context: Context) {
     private val scope = MainScope() + CoroutineName("RootHelperManager")
     private val prefs = PreferenceManager.getInstance(context)
-    private val isAvailableDeferred by lazy {
-        scope.async(Dispatchers.IO) {
-            Shell.rootAccess()
-        }
-    }
     private var rootHelperDeferred: Deferred<IRootHelper>? = null
 
-    suspend fun isAvailable() = isAvailableDeferred.await()
+    suspend fun isAvailable(): Boolean = withContext(Dispatchers.IO) {
+        if (runCatching { Shell.getShell().isRoot }.getOrDefault(false)) return@withContext true
+        runCatching { Shell.getCachedShell()?.close() }
+        if (runCatching { Shell.getShell().isRoot }.getOrDefault(false)) return@withContext true
+        runCatching {
+            val process = ProcessBuilder("su", "-c", "id").start()
+            process.waitFor() == 0
+        }.getOrDefault(false)
+    }
+
+    private suspend fun runRootCommand(cmd: String): Boolean = withContext(Dispatchers.IO) {
+        if (runCatching { Shell.getShell().isRoot }.getOrDefault(false)) {
+            if (runCatching { Shell.cmd(cmd).exec().isSuccess }.getOrDefault(false)) {
+                return@withContext true
+            }
+        } else {
+            runCatching { Shell.getCachedShell()?.close() }
+            if (runCatching { Shell.getShell().isRoot }.getOrDefault(false) &&
+                runCatching { Shell.cmd(cmd).exec().isSuccess }.getOrDefault(false)
+            ) {
+                return@withContext true
+            }
+        }
+        runCatching {
+            val process = ProcessBuilder("su", "-c", cmd).start()
+            process.waitFor() == 0
+        }.getOrDefault(false)
+    }
 
     suspend fun hideAppWithRoot(packageName: String, hide: Boolean): Boolean = withContext(Dispatchers.IO) {
-        if (!isAvailable()) return@withContext false
         val primary = if (hide) "pm hide $packageName" else "pm unhide $packageName"
-        val ok = runCatching { Shell.cmd(primary).exec().isSuccess }.getOrDefault(false)
-        if (ok) return@withContext true
+        if (runRootCommand(primary)) return@withContext true
         val fallback = if (hide) "pm disable-user --user 0 $packageName" else "pm enable $packageName"
-        runCatching { Shell.cmd(fallback).exec().isSuccess }.getOrDefault(false)
+        runRootCommand(fallback)
     }
 
     suspend fun freezeApp(packageName: String, freeze: Boolean): Boolean = withContext(Dispatchers.IO) {
-        if (!isAvailable()) return@withContext false
         val cmd = if (freeze) "pm disable-user --user 0 $packageName" else "pm enable $packageName"
-        runCatching { Shell.cmd(cmd).exec().isSuccess }.getOrDefault(false)
+        runRootCommand(cmd)
     }
 
     @Throws(RootNotAvailableException::class)

@@ -326,6 +326,14 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
                     val enableDebugMenu = prefs.enableDebugMenu
                     enableDebugMenu.set(!enableDebugMenu.get())
                     launcher.stateManager.goToState(LauncherState.NORMAL)
+                } else if (input.text?.toString()?.trim()?.equals("show h", ignoreCase = true) == true) {
+                    input.reset()
+                    context.startActivity(
+                        app.lawnchair.ui.preferences.PreferenceActivity.createIntent(
+                            context,
+                            app.lawnchair.ui.preferences.navigation.AppDrawerHiddenApps,
+                        ),
+                    )
                 }
 
                 val isEmpty = it.isNullOrEmpty()
