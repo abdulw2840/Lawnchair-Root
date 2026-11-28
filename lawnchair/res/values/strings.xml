@@ -940,7 +940,6 @@
     <string name="enter_hidden_pin_hint">PIN</string>
     <string name="unlock_action">Unlock</string>
     <string name="incorrect_hidden_pin">Incorrect PIN</string>
-    <string name="smartspace_weather">Weather (Open-Meteo)</string>
     <string name="smartspace_weather_city_label">Weather city</string>
     <string name="smartspace_weather_city_hint">e.g. London, Delhi, Tokyo</string>
     <string name="smartspace_weather_tap_to_set">Tap to set weather city</string>
