@@ -81,7 +81,7 @@ class RootHelperManager(private val context: Context) {
     fun enforceHiddenPackages(context: Context) {
         val hidden = PreferenceManager2.getInstance(context).rootHiddenApps.firstCached()
         if (hidden.isEmpty()) return
-        scope.launch {
+        scope.launch(Dispatchers.IO) {
             hidden.forEach { pkg ->
                 rehideIfExposed(context, pkg)
             }

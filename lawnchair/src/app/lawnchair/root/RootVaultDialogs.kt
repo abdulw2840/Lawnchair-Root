@@ -1,6 +1,7 @@
 package app.lawnchair.root
 
 import android.content.Context
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -83,10 +84,16 @@ object RootVaultDialogs {
                     tonalElevation = 6.dp,
                 ) {
                     Column(modifier = Modifier.padding(24.dp)) {
-                        EnterHiddenPinContent(
-                            expectedPin = expectedPin,
+                        PinInputDialogContent(
+                            titleRes = R.string.enter_hidden_pin_title,
+                            messageRes = null,
+                            hintRes = R.string.enter_hidden_pin_hint,
+                            confirmRes = R.string.unlock_action,
                             onDismiss = { close(false) },
-                            onUnlocked = {
+                            validate = { pin ->
+                                if (pin == expectedPin) null else R.string.incorrect_hidden_pin
+                            },
+                            onValid = {
                                 close(false)
                                 onUnlocked()
                             },
@@ -102,80 +109,28 @@ object RootVaultDialogs {
         onDismiss: () -> Unit,
         onConfirm: (String) -> Unit,
     ) {
-        var pin by remember { mutableStateOf("") }
-        var errorRes by remember { mutableStateOf<Int?>(null) }
-        val focusRequester = remember { FocusRequester() }
-
-        LaunchedEffect(Unit) {
-            focusRequester.requestFocus()
-        }
-
-        val submit = {
-            if (pin.length in 4..6 && pin.all { it.isDigit() }) {
-                onConfirm(pin)
-            } else {
-                errorRes = R.string.invalid_hidden_pin
-            }
-        }
-
-        Column(modifier = Modifier.fillMaxWidth()) {
-            Text(
-                text = stringResource(R.string.set_hidden_pin_title),
-                style = MaterialTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Spacer(Modifier.height(10.dp))
-            Text(
-                text = stringResource(R.string.set_hidden_pin_message),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(16.dp))
-            OutlinedTextField(
-                value = pin,
-                onValueChange = { value ->
-                    if (value.length <= 6 && value.all { it.isDigit() }) {
-                        pin = value
-                        errorRes = null
-                    }
-                },
-                label = { Text(stringResource(R.string.set_hidden_pin_hint)) },
-                isError = errorRes != null,
-                supportingText = errorRes?.let { res -> { Text(stringResource(res)) } },
-                singleLine = true,
-                visualTransformation = PasswordVisualTransformation('*'),
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.NumberPassword,
-                    imeAction = ImeAction.Done,
-                ),
-                keyboardActions = KeyboardActions(onDone = { submit() }),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .focusRequester(focusRequester),
-            )
-            Spacer(Modifier.height(16.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End,
-            ) {
-                TextButton(onClick = onDismiss) {
-                    Text(stringResource(android.R.string.cancel))
-                }
-                Button(
-                    onClick = submit,
-                    modifier = Modifier.padding(start = 8.dp),
-                ) {
-                    Text(stringResource(R.string.set_hidden_pin_confirm))
-                }
-            }
-        }
+        PinInputDialogContent(
+            titleRes = R.string.set_hidden_pin_title,
+            messageRes = R.string.set_hidden_pin_message,
+            hintRes = R.string.set_hidden_pin_hint,
+            confirmRes = R.string.set_hidden_pin_confirm,
+            onDismiss = onDismiss,
+            validate = { pin ->
+                if (pin.length in 4..6 && pin.all { it.isDigit() }) null else R.string.invalid_hidden_pin
+            },
+            onValid = onConfirm,
+        )
     }
 
     @Composable
-    fun EnterHiddenPinContent(
-        expectedPin: String,
+    private fun PinInputDialogContent(
+        @StringRes titleRes: Int,
+        @StringRes messageRes: Int?,
+        @StringRes hintRes: Int,
+        @StringRes confirmRes: Int,
         onDismiss: () -> Unit,
-        onUnlocked: () -> Unit,
+        validate: (String) -> Int?,
+        onValid: (String) -> Unit,
     ) {
         var pin by remember { mutableStateOf("") }
         var errorRes by remember { mutableStateOf<Int?>(null) }
@@ -186,20 +141,29 @@ object RootVaultDialogs {
         }
 
         val submit = {
-            if (pin == expectedPin) {
-                onUnlocked()
+            val err = validate(pin)
+            if (err == null) {
+                onValid(pin)
             } else {
-                pin = ""
-                errorRes = R.string.incorrect_hidden_pin
+                if (messageRes == null) pin = ""
+                errorRes = err
             }
         }
 
         Column(modifier = Modifier.fillMaxWidth()) {
             Text(
-                text = stringResource(R.string.enter_hidden_pin_title),
+                text = stringResource(titleRes),
                 style = MaterialTheme.typography.headlineSmall,
                 color = MaterialTheme.colorScheme.onSurface,
             )
+            if (messageRes != null) {
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    text = stringResource(messageRes),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             Spacer(Modifier.height(16.dp))
             OutlinedTextField(
                 value = pin,
@@ -209,7 +173,7 @@ object RootVaultDialogs {
                         errorRes = null
                     }
                 },
-                label = { Text(stringResource(R.string.enter_hidden_pin_hint)) },
+                label = { Text(stringResource(hintRes)) },
                 isError = errorRes != null,
                 supportingText = errorRes?.let { res -> { Text(stringResource(res)) } },
                 singleLine = true,
@@ -235,7 +199,7 @@ object RootVaultDialogs {
                     onClick = submit,
                     modifier = Modifier.padding(start = 8.dp),
                 ) {
-                    Text(stringResource(R.string.unlock_action))
+                    Text(stringResource(confirmRes))
                 }
             }
         }

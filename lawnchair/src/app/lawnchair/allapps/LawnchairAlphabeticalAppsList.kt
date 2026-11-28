@@ -46,6 +46,7 @@ class LawnchairAlphabeticalAppsList<T>(
     where T : Context, T : ActivityContext {
 
     private var frozenPackages: Set<String> = setOf()
+    private val frozenAppCache = mutableMapOf<String, AppInfo>()
     private val prefs2 = PreferenceManager2.getInstance(context)
     private val prefs = PreferenceManager.getInstance(context)
     private val appNameComparator = AppInfoComparator(context)
@@ -62,6 +63,7 @@ class LawnchairAlphabeticalAppsList<T>(
         try {
             prefs2.rootFrozenApps.onEach(launchIn = context.launcher.lifecycleScope) {
                 frozenPackages = it
+                frozenAppCache.keys.retainAll(it)
                 onAppsUpdated()
             }
         } catch (t: Throwable) {
@@ -156,6 +158,7 @@ class LawnchairAlphabeticalAppsList<T>(
     }
 
     private fun buildFrozenAppInfo(pkg: String): AppInfo? {
+        frozenAppCache[pkg]?.let { return it }
         return runCatching {
             val pm = context.packageManager
             val flags = PackageManager.MATCH_DISABLED_COMPONENTS or PackageManager.MATCH_UNINSTALLED_PACKAGES
@@ -174,11 +177,12 @@ class LawnchairAlphabeticalAppsList<T>(
                 intent = AppInfo.makeLaunchIntent(cn)
                 bitmap = iconBitmap
                 runtimeStatusFlags = runtimeStatusFlags or ItemInfoWithIcon.FLAG_DISABLED_SUSPENDED
-            }
+            }.also { frozenAppCache[pkg] = it }
         }.getOrNull()
     }
 
     override fun onIdpChanged(modelPropertiesChanged: Boolean) {
+        frozenAppCache.clear()
         onAppsUpdated()
     }
 }
