@@ -11,17 +11,23 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.BasicAlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -33,24 +39,35 @@ import com.android.launcher3.views.ActivityContext
 
 object RootVaultDialogs {
 
+    @OptIn(ExperimentalMaterial3Api::class)
     fun <T> showSetPinAndHideDialog(
         context: T,
         onPinConfirmed: (String) -> Unit,
     ) where T : Context, T : ActivityContext {
         ComposeBottomSheet.show(
             context = context,
-            contentPaddings = PaddingValues(horizontal = 24.dp, vertical = 20.dp),
+            contentPaddings = PaddingValues(0.dp),
         ) {
-            SetHiddenPinContent(
-                onDismiss = { close(true) },
-                onConfirm = { pin ->
-                    close(true)
-                    onPinConfirmed(pin)
-                },
-            )
+            BasicAlertDialog(onDismissRequest = { close(false) }) {
+                Surface(
+                    shape = MaterialTheme.shapes.extraLarge,
+                    tonalElevation = 6.dp,
+                ) {
+                    Column(modifier = Modifier.padding(24.dp)) {
+                        SetHiddenPinContent(
+                            onDismiss = { close(false) },
+                            onConfirm = { pin ->
+                                close(false)
+                                onPinConfirmed(pin)
+                            },
+                        )
+                    }
+                }
+            }
         }
     }
 
+    @OptIn(ExperimentalMaterial3Api::class)
     fun <T> showEnterPinDialog(
         context: T,
         expectedPin: String,
@@ -58,16 +75,25 @@ object RootVaultDialogs {
     ) where T : Context, T : ActivityContext {
         ComposeBottomSheet.show(
             context = context,
-            contentPaddings = PaddingValues(horizontal = 24.dp, vertical = 20.dp),
+            contentPaddings = PaddingValues(0.dp),
         ) {
-            EnterHiddenPinContent(
-                expectedPin = expectedPin,
-                onDismiss = { close(true) },
-                onUnlocked = {
-                    close(true)
-                    onUnlocked()
-                },
-            )
+            BasicAlertDialog(onDismissRequest = { close(false) }) {
+                Surface(
+                    shape = MaterialTheme.shapes.extraLarge,
+                    tonalElevation = 6.dp,
+                ) {
+                    Column(modifier = Modifier.padding(24.dp)) {
+                        EnterHiddenPinContent(
+                            expectedPin = expectedPin,
+                            onDismiss = { close(false) },
+                            onUnlocked = {
+                                close(false)
+                                onUnlocked()
+                            },
+                        )
+                    }
+                }
+            }
         }
     }
 
@@ -78,6 +104,11 @@ object RootVaultDialogs {
     ) {
         var pin by remember { mutableStateOf("") }
         var errorRes by remember { mutableStateOf<Int?>(null) }
+        val focusRequester = remember { FocusRequester() }
+
+        LaunchedEffect(Unit) {
+            focusRequester.requestFocus()
+        }
 
         val submit = {
             if (pin.length in 4..6 && pin.all { it.isDigit() }) {
@@ -118,7 +149,9 @@ object RootVaultDialogs {
                     imeAction = ImeAction.Done,
                 ),
                 keyboardActions = KeyboardActions(onDone = { submit() }),
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .focusRequester(focusRequester),
             )
             Spacer(Modifier.height(16.dp))
             Row(
@@ -146,6 +179,11 @@ object RootVaultDialogs {
     ) {
         var pin by remember { mutableStateOf("") }
         var errorRes by remember { mutableStateOf<Int?>(null) }
+        val focusRequester = remember { FocusRequester() }
+
+        LaunchedEffect(Unit) {
+            focusRequester.requestFocus()
+        }
 
         val submit = {
             if (pin == expectedPin) {
@@ -181,7 +219,9 @@ object RootVaultDialogs {
                     imeAction = ImeAction.Done,
                 ),
                 keyboardActions = KeyboardActions(onDone = { submit() }),
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .focusRequester(focusRequester),
             )
             Spacer(Modifier.height(16.dp))
             Row(
