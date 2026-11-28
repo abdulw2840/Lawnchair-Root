@@ -28,6 +28,7 @@ import app.lawnchair.override.CustomizeAppDialog
 import app.lawnchair.preferences2.PreferenceManager2
 import app.lawnchair.preferences2.firstCached
 import app.lawnchair.root.RootHelperManager
+import app.lawnchair.root.RootVaultDialogs
 import app.lawnchair.ui.preferences.PreferenceActivity
 import app.lawnchair.ui.preferences.navigation.AppDrawerAppListToFolder
 import app.lawnchair.views.ComposeBottomSheet
@@ -258,17 +259,32 @@ class LawnchairShortcut {
         originalView,
     ) {
         override fun onClick(view: View) {
-            performRootAppAction(
-                launcher = launcher,
-                itemInfo = mItemInfo,
-                successToastRes = R.string.app_hidden_toast,
-                failureToastRes = R.string.root_required_hide,
-                execute = { root, pkg -> root.hideAppWithRoot(pkg, true) },
-                updatePref = { prefs2, pkg ->
-                    val current = prefs2.rootHiddenApps.firstCached()
-                    prefs2.rootHiddenApps.set(current + pkg)
-                },
-            )
+            val prefs2 = PreferenceManager2.getInstance(launcher)
+            val existingPin = prefs2.hiddenVaultPin.firstCached()
+            val runHide = { newPin: String? ->
+                performRootAppAction(
+                    launcher = launcher,
+                    itemInfo = mItemInfo,
+                    successToastRes = R.string.app_hidden_toast,
+                    failureToastRes = R.string.root_required_hide,
+                    execute = { root, pkg -> root.hideAppWithRoot(pkg, true) },
+                    updatePref = { prefs, pkg ->
+                        if (!newPin.isNullOrEmpty()) {
+                            prefs.hiddenVaultPin.set(newPin)
+                        }
+                        val current = prefs.rootHiddenApps.firstCached()
+                        prefs.rootHiddenApps.set(current + pkg)
+                    },
+                )
+            }
+            if (existingPin.isEmpty()) {
+                AbstractFloatingView.closeAllOpenViews(launcher)
+                RootVaultDialogs.showSetPinAndHideDialog(launcher) { pin ->
+                    runHide(pin)
+                }
+            } else {
+                runHide(null)
+            }
         }
     }
 

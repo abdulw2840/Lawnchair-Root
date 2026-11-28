@@ -167,8 +167,11 @@ fun PreferenceNavigation(
             deepLinks = getDeepLink(AppDrawer),
         ) { AppDrawerPreferences() }
         composable<AppDrawerHiddenApps>(
-            deepLinks = getDeepLink(AppDrawerHiddenApps),
-        ) { HiddenAppsPreferences() }
+            deepLinks = getDeepLink(AppDrawerHiddenApps()),
+        ) { backStackEntry ->
+            val route: AppDrawerHiddenApps = backStackEntry.toRoute()
+            HiddenAppsPreferences(initiallyUnlocked = route.unlocked)
+        }
         composable<AppDrawerFrozenApps>(
             deepLinks = getDeepLink(AppDrawerFrozenApps),
         ) { FrozenAppsPreferences() }

@@ -21,25 +21,39 @@ import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.widget.Toast
 import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
 import app.lawnchair.preferences.getAdapter
 import app.lawnchair.preferences2.preferenceManager2
 import app.lawnchair.root.RootHelperManager
+import app.lawnchair.root.RootVaultDialogs
 import app.lawnchair.ui.preferences.LocalIsExpandedScreen
 import app.lawnchair.ui.preferences.components.AppItem
 import app.lawnchair.ui.preferences.components.AppItemPlaceholder
@@ -75,14 +89,75 @@ private fun resolvePackageInfo(context: Context, packageName: String): ResolvedR
 @Composable
 fun HiddenAppsPreferences(
     modifier: Modifier = Modifier,
+    initiallyUnlocked: Boolean = false,
 ) {
-    val adapter = preferenceManager2().rootHiddenApps.getAdapter()
+    val context = LocalContext.current
+    val prefs2 = preferenceManager2()
+    val adapter = prefs2.rootHiddenApps.getAdapter()
+    val pinAdapter = prefs2.hiddenVaultPin.getAdapter()
     val hiddenPackages by adapter.state
+    val savedPin by pinAdapter.state
+    var isUnlocked by remember(initiallyUnlocked, savedPin) {
+        mutableStateOf(initiallyUnlocked || savedPin.isEmpty())
+    }
+    var pinInput by remember { mutableStateOf("") }
+
     val pageTitle = if (hiddenPackages.isEmpty()) {
         stringResource(id = R.string.hidden_apps_label)
     } else {
         stringResource(id = R.string.hidden_apps_label_with_count, hiddenPackages.size)
     }
+
+    if (!isUnlocked) {
+        PreferenceScaffold(
+            label = stringResource(id = R.string.hidden_apps_label),
+            modifier = modifier,
+            isExpandedScreen = LocalIsExpandedScreen.current,
+        ) { padding ->
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+                    .padding(24.dp),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(
+                    text = stringResource(id = R.string.enter_hidden_pin_title),
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                Spacer(Modifier.height(16.dp))
+                OutlinedTextField(
+                    value = pinInput,
+                    onValueChange = { value ->
+                        if (value.length <= 6 && value.all { it.isDigit() }) {
+                            pinInput = value
+                        }
+                    },
+                    label = { Text(stringResource(id = R.string.enter_hidden_pin_hint)) },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(16.dp))
+                Button(
+                    onClick = {
+                        if (pinInput == savedPin) {
+                            isUnlocked = true
+                        } else {
+                            pinInput = ""
+                            Toast.makeText(context, R.string.incorrect_hidden_pin, Toast.LENGTH_SHORT).show()
+                        }
+                    },
+                ) {
+                    Text(stringResource(id = R.string.unlock_action))
+                }
+            }
+        }
+        return
+    }
+
     RootAppManagementScreen(
         pageTitle = pageTitle,
         warningRes = R.string.root_hide_warning,
@@ -92,6 +167,16 @@ fun HiddenAppsPreferences(
         failureToastRes = R.string.root_required_hide,
         activePackages = hiddenPackages,
         onUpdatePackages = { adapter.onChange(it) },
+        onBeforeActivate = { proceed ->
+            if (savedPin.isEmpty()) {
+                RootVaultDialogs.showSetPinAndHideDialog(context) { newPin ->
+                    pinAdapter.onChange(newPin)
+                    proceed()
+                }
+            } else {
+                proceed()
+            }
+        },
         onExecuteRoot = { root, pkg, enableAction -> root.hideAppWithRoot(pkg, enableAction) },
         modifier = modifier,
     )
@@ -134,6 +219,7 @@ private fun RootAppManagementScreen(
     onUpdatePackages: (Set<String>) -> Unit,
     onExecuteRoot: suspend (RootHelperManager, String, Boolean) -> Boolean,
     modifier: Modifier = Modifier,
+    onBeforeActivate: (proceed: () -> Unit) -> Unit = { it() },
 ) {
     val context = LocalContext.current
     val msdl = MSDLPlayerWrapper.INSTANCE.get(context)
@@ -154,16 +240,24 @@ private fun RootAppManagementScreen(
     }
 
     fun togglePackage(pkg: String, enableAction: Boolean) {
-        msdl.playToken(MSDLToken.TAP_MEDIUM_EMPHASIS)
-        scope.launch {
-            val ok = onExecuteRoot(rootManager, pkg, enableAction)
-            if (ok) {
-                val updated = activePackages.toMutableSet()
-                if (enableAction) updated.add(pkg) else updated.remove(pkg)
-                onUpdatePackages(updated)
-            } else {
-                Toast.makeText(context, context.getString(failureToastRes), Toast.LENGTH_SHORT).show()
+        val perform = {
+            msdl.playToken(MSDLToken.TAP_MEDIUM_EMPHASIS)
+            scope.launch {
+                val ok = onExecuteRoot(rootManager, pkg, enableAction)
+                if (ok) {
+                    val updated = activePackages.toMutableSet()
+                    if (enableAction) updated.add(pkg) else updated.remove(pkg)
+                    onUpdatePackages(updated)
+                } else {
+                    Toast.makeText(context, context.getString(failureToastRes), Toast.LENGTH_SHORT).show()
+                }
             }
+            Unit
+        }
+        if (enableAction) {
+            onBeforeActivate(perform)
+        } else {
+            perform()
         }
     }
 

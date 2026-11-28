@@ -931,6 +931,15 @@
     <string name="currently_hidden_apps">Currently hidden</string>
     <string name="currently_frozen_apps">Currently frozen</string>
     <string name="installed_apps_label">Installed apps</string>
+    <string name="set_hidden_pin_title">Set Hidden Apps PIN</string>
+    <string name="set_hidden_pin_message">Set a 4–6 digit PIN to access your hidden apps later by typing \"show h\" in the search bar.\n\nWarning: Root hiding (pm hide) disables the app system-wide — it will not run in background, receive notifications, or be functional until unhidden.</string>
+    <string name="set_hidden_pin_hint">4–6 digit PIN</string>
+    <string name="set_hidden_pin_confirm">Set PIN &amp; Hide</string>
+    <string name="invalid_hidden_pin">Enter a 4–6 digit PIN</string>
+    <string name="enter_hidden_pin_title">Enter Hidden Apps PIN</string>
+    <string name="enter_hidden_pin_hint">PIN</string>
+    <string name="unlock_action">Unlock</string>
+    <string name="incorrect_hidden_pin">Incorrect PIN</string>
     <plurals name="apps_count">
         <item quantity="one">%1$d app</item>
         <item quantity="other">%1$d apps</item>

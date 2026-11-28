@@ -21,14 +21,21 @@ import android.view.animation.DecelerateInterpolator
 import android.widget.FrameLayout
 import android.widget.TextView
 import androidx.compose.animation.core.animateIntAsState
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Text
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.res.stringResource
 import androidx.core.view.ViewCompat
 import androidx.core.view.isGone
 import androidx.core.view.isInvisible
@@ -51,9 +58,13 @@ import app.lawnchair.qsb.buildQsbStyle
 import app.lawnchair.qsb.providers.Google
 import app.lawnchair.qsb.providers.PixelSearch
 import app.lawnchair.qsb.rememberAllAppsQsbState
+import app.lawnchair.root.RootVaultDialogs
 import app.lawnchair.search.LawnchairRecentSuggestionProvider
 import app.lawnchair.search.algorithms.LawnchairSearchAlgorithm
 import app.lawnchair.theme.color.tokens.ColorTokens
+import app.lawnchair.ui.preferences.PreferenceActivity
+import app.lawnchair.ui.preferences.navigation.AppDrawerFrozenApps
+import app.lawnchair.ui.preferences.navigation.AppDrawerHiddenApps
 import app.lawnchair.ui.theme.LawnchairTheme
 import app.lawnchair.util.ProvideLifecycleState
 import com.android.launcher3.DeviceProfile
@@ -205,6 +216,9 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
                     strokeWidth = 0f,
                 )
 
+                var showMenu by remember { mutableStateOf(false) }
+                val frozenApps by prefs2.rootFrozenApps.asState()
+
                 val actions = QsbActions(
                     onQsbClick = {
                         if (input.text.isNullOrEmpty()) {
@@ -235,6 +249,8 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
                                 updateHint()
                             }
 
+                            QsbIconId.MENU -> showMenu = true
+
                             else -> Unit
                         }
                     },
@@ -242,11 +258,39 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
 
                 LawnchairTheme {
                     ProvideLifecycleState {
-                        LawnQsbUi(
-                            state = state,
-                            style = style,
-                            actions = actions,
-                        )
+                        Box {
+                            LawnQsbUi(
+                                state = state,
+                                style = style,
+                                actions = actions,
+                            )
+                            Box(modifier = Modifier.align(Alignment.TopEnd)) {
+                                DropdownMenu(
+                                    expanded = showMenu,
+                                    onDismissRequest = { showMenu = false },
+                                ) {
+                                    DropdownMenuItem(
+                                        text = {
+                                            val label = if (frozenApps.isEmpty()) {
+                                                stringResource(id = R.string.frozen_apps_label)
+                                            } else {
+                                                stringResource(id = R.string.frozen_apps_label_with_count, frozenApps.size)
+                                            }
+                                            Text(text = label)
+                                        },
+                                        onClick = {
+                                            showMenu = false
+                                            context.startActivity(
+                                                PreferenceActivity.createIntent(
+                                                    context,
+                                                    AppDrawerFrozenApps,
+                                                ),
+                                            )
+                                        },
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -328,12 +372,20 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
                     launcher.stateManager.goToState(LauncherState.NORMAL)
                 } else if (input.text?.toString()?.trim()?.equals("show h", ignoreCase = true) == true) {
                     input.reset()
-                    context.startActivity(
-                        app.lawnchair.ui.preferences.PreferenceActivity.createIntent(
-                            context,
-                            app.lawnchair.ui.preferences.navigation.AppDrawerHiddenApps,
-                        ),
-                    )
+                    val pin = prefs2.hiddenVaultPin.firstCached()
+                    val openHiddenApps = {
+                        context.startActivity(
+                            PreferenceActivity.createIntent(
+                                context,
+                                AppDrawerHiddenApps(unlocked = true),
+                            ),
+                        )
+                    }
+                    if (pin.isNotEmpty()) {
+                        RootVaultDialogs.showEnterPinDialog(launcher, pin, openHiddenApps)
+                    } else {
+                        openHiddenApps()
+                    }
                 }
 
                 val isEmpty = it.isNullOrEmpty()

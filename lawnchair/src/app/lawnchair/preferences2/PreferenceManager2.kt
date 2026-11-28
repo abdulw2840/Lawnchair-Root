@@ -341,6 +341,11 @@ class PreferenceManager2 @Inject constructor(
         defaultValue = setOf(),
     )
 
+    val hiddenVaultPin = preference(
+        key = stringPreferencesKey(name = "hidden_vault_pin"),
+        defaultValue = "",
+    )
+
     val roundedWidgets = preference(
         key = booleanPreferencesKey(name = "rounded_widgets"),
         defaultValue = context.resources.getBoolean(R.bool.config_default_rounded_widgets),

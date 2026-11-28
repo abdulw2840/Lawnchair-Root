@@ -87,7 +87,7 @@ fun AppDrawerPreferences(
         PreferenceGroup(heading = stringResource(id = R.string.general_label)) {
             NavigationActionPreference(
                 label = stringResource(id = R.string.hidden_apps_label),
-                destination = AppDrawerHiddenApps,
+                destination = AppDrawerHiddenApps(),
                 subtitle = resources.getQuantityString(R.plurals.apps_count, hiddenApps.size, hiddenApps.size),
             )
             NavigationActionPreference(
