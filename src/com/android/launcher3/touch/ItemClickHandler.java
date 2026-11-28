@@ -382,6 +382,10 @@ public class ItemClickHandler {
     private static void startAppShortcutOrInfoActivity(View v, ItemInfo item, Launcher launcher) {
         TestLogging.recordEvent(
                 TestProtocol.SEQUENCE_MAIN, "start: startAppShortcutOrInfoActivity");
+        if (app.lawnchair.root.RootHelperManager.INSTANCE.get(launcher)
+                .handleFrozenAppClickIfNeeded(launcher, item.getTargetPackage())) {
+            return;
+        }
         Intent intent = item.getIntent();
         if (item instanceof ItemInfoWithIcon itemInfoWithIcon) {
             if ((itemInfoWithIcon.runtimeStatusFlags

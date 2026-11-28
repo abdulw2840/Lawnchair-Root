@@ -1,6 +1,10 @@
 package app.lawnchair.allapps
 
+import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Process
 import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.lifecycle.DefaultLifecycleObserver
@@ -16,12 +20,15 @@ import app.lawnchair.util.observeOnce
 import com.android.launcher3.InvariantDeviceProfile.OnIDPChangeListener
 import com.android.launcher3.allapps.AllAppsStore
 import com.android.launcher3.allapps.AlphabeticalAppsList
+import com.android.launcher3.allapps.AppInfoComparator
 import com.android.launcher3.allapps.BaseAllAppsAdapter.AdapterItem
 import com.android.launcher3.allapps.PrivateProfileManager
 import com.android.launcher3.allapps.WorkProfileManager
+import com.android.launcher3.icons.LauncherIcons
 import com.android.launcher3.model.data.AppInfo
 import com.android.launcher3.model.data.FolderInfo
 import com.android.launcher3.model.data.ItemInfo
+import com.android.launcher3.model.data.ItemInfoWithIcon
 import com.android.launcher3.util.ComponentKey
 import com.android.launcher3.views.ActivityContext
 import com.patrykmichalik.opto.core.onEach
@@ -38,7 +45,10 @@ class LawnchairAlphabeticalAppsList<T>(
     DefaultLifecycleObserver
     where T : Context, T : ActivityContext {
 
+    private var frozenPackages: Set<String> = setOf()
+    private val prefs2 = PreferenceManager2.getInstance(context)
     private val prefs = PreferenceManager.getInstance(context)
+    private val appNameComparator = AppInfoComparator(context)
 
     private val viewModel = FolderViewModel(
         (context as? ComponentActivity)?.application ?: context.launcher.application,
@@ -49,6 +59,14 @@ class LawnchairAlphabeticalAppsList<T>(
     init {
         context.launcher.deviceProfile.inv.addOnChangeListener(this)
         (context as? LifecycleOwner)?.lifecycle?.addObserver(this)
+        try {
+            prefs2.rootFrozenApps.onEach(launchIn = context.launcher.lifecycleScope) {
+                frozenPackages = it
+                onAppsUpdated()
+            }
+        } catch (t: Throwable) {
+            Log.w(TAG, "Failed to initialize frozen apps", t)
+        }
         observeFolders()
     }
 
@@ -83,9 +101,19 @@ class LawnchairAlphabeticalAppsList<T>(
         // Show app drawer folders only on main profile, to prevent state complexity
         if (isWorkOrPrivateSpace(appList)) return super.addAppsWithSections(appList, position)
 
+        val baseApps = appList.filterNotNull()
+        val presentPackages = baseApps.mapNotNull { it.targetPackage }.toSet()
+        val frozenApps = frozenPackages
+            .filter { it !in presentPackages }
+            .mapNotNull { buildFrozenAppInfo(it) }
+        val mergedApps = if (frozenApps.isEmpty()) {
+            baseApps
+        } else {
+            (baseApps + frozenApps).sortedWith(appNameComparator)
+        }
+
         if (!drawerListDefault) {
-            val validApps = appList.mapNotNull { it }
-            val finalCategorizedApps = categorizeAppsWithSystemAndGoogle(validApps, context)
+            val finalCategorizedApps = categorizeAppsWithSystemAndGoogle(mergedApps, context)
 
             finalCategorizedApps.forEach { (category, apps) ->
                 if (apps.size == 1) {
@@ -120,11 +148,34 @@ class LawnchairAlphabeticalAppsList<T>(
                     }
                 }
             }
-            val remainingApps = appList.filterNot { app -> filteredList.contains(app) && prefs.folderApps.get() }
+            val remainingApps = mergedApps.filterNot { app -> filteredList.contains(app) && prefs.folderApps.get() }
             position = super.addAppsWithSections(remainingApps, position)
         }
 
         return position
+    }
+
+    private fun buildFrozenAppInfo(pkg: String): AppInfo? {
+        return runCatching {
+            val pm = context.packageManager
+            val flags = PackageManager.MATCH_DISABLED_COMPONENTS or PackageManager.MATCH_UNINSTALLED_PACKAGES
+            val queryIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setPackage(pkg)
+            val resolveInfo = pm.queryIntentActivities(queryIntent, flags).firstOrNull() ?: return null
+            val activityInfo = resolveInfo.activityInfo ?: return null
+            val cn = ComponentName(activityInfo.packageName, activityInfo.name)
+            val label = resolveInfo.loadLabel(pm).toString()
+            val iconDrawable = resolveInfo.loadIcon(pm)
+            val iconBitmap = LauncherIcons.obtain(context).use { it.createBadgedIconBitmap(iconDrawable) }
+            AppInfo().apply {
+                componentName = cn
+                title = label
+                sectionName = label.trim().firstOrNull()?.uppercaseChar()?.toString() ?: ""
+                user = Process.myUserHandle()
+                intent = AppInfo.makeLaunchIntent(cn)
+                bitmap = iconBitmap
+                runtimeStatusFlags = runtimeStatusFlags or ItemInfoWithIcon.FLAG_DISABLED_SUSPENDED
+            }
+        }.getOrNull()
     }
 
     override fun onIdpChanged(modelPropertiesChanged: Boolean) {
