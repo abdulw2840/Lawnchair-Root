@@ -3,6 +3,7 @@ package app.lawnchair.smartspace
 import android.content.Context
 import android.text.TextUtils
 import android.util.AttributeSet
+import android.util.TypedValue
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
@@ -12,12 +13,19 @@ import androidx.core.text.layoutDirection
 import androidx.core.view.isGone
 import androidx.core.view.isInvisible
 import androidx.core.view.isVisible
+import androidx.core.widget.TextViewCompat
+import app.lawnchair.preferences2.PreferenceManager2
+import app.lawnchair.preferences2.firstCached
 import app.lawnchair.smartspace.model.SmartspaceAction
 import app.lawnchair.smartspace.model.SmartspaceTarget
 import app.lawnchair.smartspace.model.hasIntent
+import app.lawnchair.util.repeatOnAttached
 import com.android.launcher3.R
 import java.util.Locale
 import java.util.UUID
+import kotlin.math.roundToInt
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
 
 class BcSmartspaceCard @JvmOverloads constructor(
     context: Context,
@@ -35,6 +43,8 @@ class BcSmartspaceCard @JvmOverloads constructor(
     private var subtitleTextView: TextView? = null
     private lateinit var target: SmartspaceTarget
     private var titleTextView: TextView? = null
+    private val prefs2 = PreferenceManager2.getInstance(context)
+    private var sizeFactor = prefs2.smartspaceSizeFactor.firstCached()
     private var topPadding = 0
     private var usePageIndicatorUi = false
 
@@ -51,17 +61,83 @@ class BcSmartspaceCard @JvmOverloads constructor(
             nextAlarmImageView = it.findViewById(R.id.alarm_icon)
             nextAlarmTextView = it.findViewById(R.id.alarm_text)
         }
+        applySizeFactor(sizeFactor)
+        repeatOnAttached {
+            prefs2.smartspaceSizeFactor.get()
+                .onEach { factor ->
+                    if (factor != sizeFactor) {
+                        sizeFactor = factor
+                        applySizeFactor(factor)
+                        if (::target.isInitialized) {
+                            setSmartspaceTarget(target, usePageIndicatorUi)
+                        }
+                    }
+                }
+                .launchIn(this)
+        }
     }
+
+    private fun applySizeFactor(factor: Float) {
+        val res = resources
+        val titleSizePx = res.getDimension(R.dimen.enhanced_smartspace_title_size) * factor
+        val titleLineHeightPx = TypedValue.applyDimension(
+            TypedValue.COMPLEX_UNIT_SP,
+            24f,
+            res.displayMetrics,
+        ) * factor
+        val subtitleSizePx = res.getDimension(R.dimen.enhanced_smartspace_subtitle_size) * factor
+        val subtitleLineHeightPx = TypedValue.applyDimension(
+            TypedValue.COMPLEX_UNIT_SP,
+            20f,
+            res.displayMetrics,
+        ) * factor
+        val iconMarginPx = (res.getDimensionPixelSize(R.dimen.enhanced_smartspace_icon_margin) * factor)
+            .roundToInt()
+
+        listOfNotNull(dateView, titleTextView).forEach { tv ->
+            tv.setTextSize(TypedValue.COMPLEX_UNIT_PX, titleSizePx)
+            TextViewCompat.setLineHeight(tv, titleLineHeightPx.roundToInt().coerceAtLeast(1))
+            tv.compoundDrawablePadding = iconMarginPx
+        }
+        listOfNotNull(subtitleTextView, baseActionIconSubtitleView, nextAlarmTextView).forEach { tv ->
+            tv.setTextSize(TypedValue.COMPLEX_UNIT_PX, subtitleSizePx)
+            TextViewCompat.setLineHeight(tv, subtitleLineHeightPx.roundToInt().coerceAtLeast(1))
+            tv.compoundDrawablePadding = iconMarginPx
+        }
+        findViewById<View>(R.id.smartspace_subtitle_group)?.let { group ->
+            val lp = group.layoutParams as? MarginLayoutParams
+            if (lp != null) {
+                lp.topMargin = (res.getDimensionPixelSize(R.dimen.enhanced_smartspace_subtitle_margin_top) * factor)
+                    .roundToInt()
+                group.layoutParams = lp
+            }
+        }
+        val adjustedTopPadding = if (factor > 1f) {
+            (topPadding * (2f - factor).coerceIn(0.25f, 1f)).roundToInt()
+        } else {
+            topPadding
+        }
+        if (paddingTop != adjustedTopPadding) {
+            setPaddingRelative(paddingStart, adjustedTopPadding, paddingEnd, paddingBottom)
+        }
+        requestLayout()
+    }
+
+    private fun scaledIconSizePx(): Int =
+        (resources.getDimensionPixelSize(R.dimen.enhanced_smartspace_icon_size) * sizeFactor)
+            .roundToInt()
+            .coerceAtLeast(1)
 
     fun setSmartspaceTarget(target: SmartspaceTarget, multipleCards: Boolean) {
         this.target = target
         val headerAction = target.headerAction
         val baseAction = target.baseAction
         usePageIndicatorUi = multipleCards
+        val iconSizePx = scaledIconSizePx()
 
         if (headerAction != null) {
             iconDrawable = BcSmartSpaceUtil.getIconDrawable(headerAction.icon, context)
-                ?.let { DoubleShadowIconDrawable(it, context) }
+                ?.let { DoubleShadowIconDrawable(it, context, iconSizePx) }
 
             var title: CharSequence? = headerAction.title
             var subtitle = headerAction.subtitle
@@ -84,7 +160,7 @@ class BcSmartspaceCard @JvmOverloads constructor(
 
         if (baseAction != null && baseActionIconSubtitleView != null) {
             val icon = BcSmartSpaceUtil.getIconDrawable(baseAction.icon, context)
-                ?.let { DoubleShadowIconDrawable(it, context) }
+                ?.let { DoubleShadowIconDrawable(it, context, iconSizePx) }
             val iconView = baseActionIconSubtitleView!!
             if (icon != null) {
                 icon.setTintList(null)

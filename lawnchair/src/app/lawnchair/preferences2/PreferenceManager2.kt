@@ -371,6 +371,16 @@ class PreferenceManager2 @Inject constructor(
         defaultValue = 0,
     )
 
+    val smartspaceWeatherIsDay = preference(
+        key = booleanPreferencesKey(name = "smartspace_weather_is_day"),
+        defaultValue = true,
+    )
+
+    val smartspaceSizeFactor = preference(
+        key = floatPreferencesKey(name = "smartspace_size_factor"),
+        defaultValue = 1.0f,
+    )
+
     val roundedWidgets = preference(
         key = booleanPreferencesKey(name = "rounded_widgets"),
         defaultValue = context.resources.getBoolean(R.bool.config_default_rounded_widgets),

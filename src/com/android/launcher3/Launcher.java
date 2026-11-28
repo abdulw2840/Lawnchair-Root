@@ -166,6 +166,7 @@ import androidx.annotation.StringRes;
 import androidx.annotation.UiThread;
 import androidx.annotation.VisibleForTesting;
 import androidx.core.os.BuildCompat;
+import androidx.lifecycle.Lifecycle;
 import androidx.window.embedding.RuleController;
 
 import com.android.launcher3.DropTarget.DragObject;
@@ -2134,7 +2135,10 @@ public class Launcher extends StatefulActivity<LauncherState>
 
     @Override
     public RunnableList startActivitySafely(View v, Intent intent, ItemInfo item) {
-        if (!hasBeenResumed()) {
+        boolean isActuallyResumed = hasBeenResumed()
+                || (getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.RESUMED)
+                        && (getActivityFlags() & ACTIVITY_STATE_WINDOW_FOCUSED) != 0);
+        if (!isActuallyResumed) {
             RunnableList result = new RunnableList();
             // Workaround an issue where the WM launch animation is clobbered when finishing the
             // recents animation into launcher. Defer launching the activity until Launcher is

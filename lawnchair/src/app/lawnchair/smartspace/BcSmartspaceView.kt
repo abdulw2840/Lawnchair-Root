@@ -12,6 +12,8 @@ import android.view.View.MeasureSpec.makeMeasureSpec
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import androidx.viewpager.widget.ViewPager
+import app.lawnchair.preferences2.PreferenceManager2
+import app.lawnchair.preferences2.firstCached
 import app.lawnchair.smartspace.model.SmartspaceTarget
 import app.lawnchair.smartspace.provider.SmartspaceProvider
 import app.lawnchair.util.repeatOnAttached
@@ -27,6 +29,8 @@ class BcSmartspaceView @JvmOverloads constructor(
 ) : FrameLayout(context, attrs) {
 
     private val provider = SmartspaceProvider.INSTANCE.get(context)
+    private val prefs2 = PreferenceManager2.getInstance(context)
+    private var sizeFactor = prefs2.smartspaceSizeFactor.firstCached()
 
     private lateinit var viewPager: ViewPager
     private lateinit var indicator: PageIndicator
@@ -65,8 +69,20 @@ class BcSmartspaceView @JvmOverloads constructor(
         })
 
         val targets = if (previewMode) provider.previewTargets else provider.targets
+        clipChildren = false
+        clipToPadding = false
+        viewPager.clipChildren = false
+        viewPager.clipToPadding = false
         repeatOnAttached {
             viewPager.adapter = adapter
+            prefs2.smartspaceSizeFactor.get()
+                .onEach { factor ->
+                    if (factor != sizeFactor) {
+                        sizeFactor = factor
+                        requestLayout()
+                    }
+                }
+                .launchIn(this)
             targets
                 .onEach(::onSmartspaceTargetsUpdate)
                 .launchIn(this)
@@ -77,7 +93,14 @@ class BcSmartspaceView @JvmOverloads constructor(
         val height = MeasureSpec.getSize(heightMeasureSpec)
         val smartspaceHeight =
             context.resources.getDimensionPixelSize(R.dimen.enhanced_smartspace_height)
-        if (height <= 0 || height >= smartspaceHeight) {
+        val targetPagerHeight = (smartspaceHeight * sizeFactor.coerceAtLeast(1f)).roundToInt()
+        val effectivePagerHeight = if (height > 0) minOf(height, targetPagerHeight) else targetPagerHeight
+        val vpLp = viewPager.layoutParams
+        if (vpLp != null && vpLp.height != effectivePagerHeight) {
+            vpLp.height = effectivePagerHeight
+        }
+
+        if (height <= 0 || height >= smartspaceHeight || sizeFactor > 1f) {
             super.onMeasure(widthMeasureSpec, heightMeasureSpec)
             scaleX = 1f
             scaleY = 1f

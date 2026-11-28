@@ -24,6 +24,8 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -31,12 +33,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.BasicAlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -48,14 +48,16 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
 import app.lawnchair.preferences.getAdapter
 import app.lawnchair.preferences2.preferenceManager2
+import app.lawnchair.root.PinOutlinedTextField
 import app.lawnchair.root.RootHelperManager
 import app.lawnchair.root.RootVaultDialogs
 import app.lawnchair.ui.preferences.LocalIsExpandedScreen
@@ -107,6 +109,7 @@ fun HiddenAppsPreferences(
     }
     var pinInput by remember { mutableStateOf("") }
     var pendingSetPinAction by remember { mutableStateOf<(() -> Unit)?>(null) }
+    var showResetPinDialog by remember { mutableStateOf(false) }
 
     val pageTitle = if (hiddenPackages.isEmpty()) {
         stringResource(id = R.string.hidden_apps_label)
@@ -115,6 +118,14 @@ fun HiddenAppsPreferences(
     }
 
     if (!isUnlocked) {
+        val tryUnlock = {
+            if (pinInput == savedPin) {
+                isUnlocked = true
+            } else {
+                pinInput = ""
+                Toast.makeText(context, R.string.incorrect_hidden_pin, Toast.LENGTH_SHORT).show()
+            }
+        }
         PreferenceScaffold(
             label = stringResource(id = R.string.hidden_apps_label),
             modifier = modifier,
@@ -133,30 +144,15 @@ fun HiddenAppsPreferences(
                     style = MaterialTheme.typography.titleMedium,
                 )
                 Spacer(Modifier.height(16.dp))
-                OutlinedTextField(
+                PinOutlinedTextField(
                     value = pinInput,
-                    onValueChange = { value ->
-                        if (value.length <= 6 && value.all { it.isDigit() }) {
-                            pinInput = value
-                        }
-                    },
-                    label = { Text(stringResource(id = R.string.enter_hidden_pin_hint)) },
-                    singleLine = true,
-                    visualTransformation = PasswordVisualTransformation('*'),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-                    modifier = Modifier.fillMaxWidth(),
+                    onValueChange = { pinInput = it },
+                    labelRes = R.string.enter_hidden_pin_hint,
+                    imeAction = ImeAction.Done,
+                    onImeAction = tryUnlock,
                 )
                 Spacer(Modifier.height(16.dp))
-                Button(
-                    onClick = {
-                        if (pinInput == savedPin) {
-                            isUnlocked = true
-                        } else {
-                            pinInput = ""
-                            Toast.makeText(context, R.string.incorrect_hidden_pin, Toast.LENGTH_SHORT).show()
-                        }
-                    },
-                ) {
+                Button(onClick = tryUnlock) {
                     Text(stringResource(id = R.string.unlock_action))
                 }
             }
@@ -173,6 +169,13 @@ fun HiddenAppsPreferences(
         failureToastRes = R.string.root_required_hide,
         activePackages = hiddenPackages,
         onUpdatePackages = { adapter.onChange(it) },
+        topBarActions = {
+            if (savedPin.isNotEmpty()) {
+                TextButton(onClick = { showResetPinDialog = true }) {
+                    Text(stringResource(id = R.string.reset_hidden_pin_action))
+                }
+            }
+        },
         onBeforeActivate = { proceed ->
             if (savedPin.isEmpty()) {
                 pendingSetPinAction = proceed
@@ -184,10 +187,89 @@ fun HiddenAppsPreferences(
         modifier = modifier,
     )
 
+    if (showResetPinDialog) {
+        var currentPin by remember { mutableStateOf("") }
+        var newPin by remember { mutableStateOf("") }
+        var currentPinError by remember { mutableStateOf<Int?>(null) }
+        var newPinError by remember { mutableStateOf<Int?>(null) }
+        val focusManager = LocalFocusManager.current
+
+        val submitReset = {
+            currentPinError = if (currentPin != savedPin) R.string.incorrect_hidden_pin else null
+            newPinError = if (newPin.length !in 4..6 || !newPin.all { it.isDigit() }) {
+                R.string.invalid_hidden_pin
+            } else {
+                null
+            }
+            if (currentPinError == null && newPinError == null) {
+                pinAdapter.onChange(newPin)
+                showResetPinDialog = false
+                Toast.makeText(context, R.string.hidden_pin_updated, Toast.LENGTH_SHORT).show()
+            }
+        }
+
+        BasicAlertDialog(onDismissRequest = { showResetPinDialog = false }) {
+            Surface(
+                shape = MaterialTheme.shapes.extraLarge,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+                tonalElevation = 6.dp,
+            ) {
+                Column(modifier = Modifier.padding(24.dp)) {
+                    Text(
+                        text = stringResource(id = R.string.reset_hidden_pin_title),
+                        style = MaterialTheme.typography.headlineSmall,
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    PinOutlinedTextField(
+                        value = currentPin,
+                        onValueChange = {
+                            currentPin = it
+                            currentPinError = null
+                        },
+                        labelRes = R.string.current_hidden_pin_hint,
+                        errorRes = currentPinError,
+                        imeAction = ImeAction.Next,
+                        onImeAction = { focusManager.moveFocus(FocusDirection.Down) },
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    PinOutlinedTextField(
+                        value = newPin,
+                        onValueChange = {
+                            newPin = it
+                            newPinError = null
+                        },
+                        labelRes = R.string.new_hidden_pin_hint,
+                        errorRes = newPinError,
+                        imeAction = ImeAction.Done,
+                        onImeAction = submitReset,
+                    )
+                    Spacer(Modifier.height(20.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End,
+                    ) {
+                        TextButton(onClick = { showResetPinDialog = false }) {
+                            Text(stringResource(id = android.R.string.cancel))
+                        }
+                        Button(
+                            onClick = submitReset,
+                            modifier = Modifier.padding(start = 8.dp),
+                        ) {
+                            Text(stringResource(id = R.string.reset_hidden_pin_confirm))
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     if (pendingSetPinAction != null) {
         BasicAlertDialog(onDismissRequest = { pendingSetPinAction = null }) {
             Surface(
                 shape = MaterialTheme.shapes.extraLarge,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                contentColor = MaterialTheme.colorScheme.onSurface,
                 tonalElevation = 6.dp,
             ) {
                 Box(modifier = Modifier.padding(24.dp)) {
@@ -243,6 +325,7 @@ private fun RootAppManagementScreen(
     onUpdatePackages: (Set<String>) -> Unit,
     onExecuteRoot: suspend (RootHelperManager, String, Boolean) -> Boolean,
     modifier: Modifier = Modifier,
+    topBarActions: @Composable RowScope.() -> Unit = {},
     onBeforeActivate: (proceed: () -> Unit) -> Unit = { it() },
 ) {
     val context = LocalContext.current
@@ -298,6 +381,7 @@ private fun RootAppManagementScreen(
         label = pageTitle,
         modifier = modifier,
         isExpandedScreen = LocalIsExpandedScreen.current,
+        actions = topBarActions,
     ) { padding ->
         PreferenceLazyColumn(padding, state = state) {
             item {

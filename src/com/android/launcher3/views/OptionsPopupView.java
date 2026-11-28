@@ -24,6 +24,9 @@ import static com.android.launcher3.logging.StatsLogManager.LauncherEvent.LAUNCH
 import static com.android.launcher3.logging.StatsLogManager.LauncherEvent.LAUNCHER_SETTINGS_BUTTON_TAP_OR_LONGPRESS;
 import static com.android.launcher3.logging.StatsLogManager.LauncherEvent.LAUNCHER_WIDGETSTRAY_BUTTON_TAP_OR_LONGPRESS;
 
+import android.animation.Animator;
+import android.animation.AnimatorListenerAdapter;
+import android.animation.AnimatorSet;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Color;
@@ -33,16 +36,19 @@ import android.graphics.drawable.Drawable;
 import android.provider.Settings;
 import android.util.ArrayMap;
 import android.util.AttributeSet;
+import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.View.OnClickListener;
 import android.view.View.OnLongClickListener;
 import android.view.ViewGroup;
+import android.widget.FrameLayout;
 import android.widget.Toast;
 
 import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
 
+import com.android.launcher3.InsettableFrameLayout;
 import com.android.launcher3.Launcher;
 import com.android.launcher3.LauncherSettings;
 import com.android.launcher3.R;
@@ -237,13 +243,153 @@ public class OptionsPopupView<T extends Context & ActivityContext> extends Arrow
         return Launcher.getLauncher(view.getContext()).openWidgetPicker();
     }
 
+    private boolean mLayoutClampAttached;
+
+    @Override
+    protected void setupForDisplay() {
+        setClipChildren(false);
+        setClipToPadding(false);
+        if (!mLayoutClampAttached) {
+            mLayoutClampAttached = true;
+            addOnLayoutChangeListener((v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
+                if (!shouldAddArrow() && isOpen()
+                        && ((right - left) != (oldRight - oldLeft)
+                        || (bottom - top) != (oldBottom - oldTop))) {
+                    post(this::clampToDragLayerBounds);
+                }
+            });
+        }
+        assignMarginsAndBackgrounds(this);
+        super.setupForDisplay();
+    }
+
+    private void clampToDragLayerBounds() {
+        if (!isOpen() || shouldAddArrow()) {
+            return;
+        }
+        InsettableFrameLayout dragLayer = getPopupContainer();
+        if (dragLayer == null) {
+            return;
+        }
+        Rect insets = dragLayer.getInsets();
+        int minLeft = dragLayer.getLeft() + insets.left;
+        int maxRight = dragLayer.getRight() - insets.right - getWidth();
+        if (maxRight >= minLeft) {
+            float clampedX = Math.max(minLeft, Math.min(getX(), maxRight));
+            if (clampedX != getX()) {
+                setX(clampedX);
+            }
+        }
+        int minTop = dragLayer.getTop() + insets.top;
+        int maxBottom = dragLayer.getBottom() - insets.bottom;
+        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) getLayoutParams();
+        int maxAllowedTop = Math.max(minTop, maxBottom - getHeight());
+        int clampedTop = Math.max(minTop, Math.min(lp.topMargin, maxAllowedTop));
+        if (lp.topMargin != clampedTop || lp.bottomMargin != 0) {
+            lp.gravity = Gravity.TOP | (lp.gravity & Gravity.HORIZONTAL_GRAVITY_MASK);
+            lp.topMargin = clampedTop;
+            lp.bottomMargin = 0;
+            requestLayout();
+        }
+    }
+
+    @Override
+    protected void orientAboutObject() {
+        super.orientAboutObject();
+        if (shouldAddArrow()) {
+            return;
+        }
+        InsettableFrameLayout dragLayer = getPopupContainer();
+        if (dragLayer == null) {
+            return;
+        }
+        Rect insets = dragLayer.getInsets();
+        int minTop = dragLayer.getTop() + insets.top;
+        int maxBottom = dragLayer.getBottom() - insets.bottom;
+        if (maxBottom <= minTop) {
+            return;
+        }
+        int popupHeight = getMeasuredHeight();
+        int verticalOffset = getExtraVerticalOffset();
+        boolean canFitAbove = (mTempRect.top - verticalOffset - popupHeight) >= minTop;
+        boolean canFitBelow = (mTempRect.bottom + verticalOffset + popupHeight) <= maxBottom;
+
+        int targetTop;
+        if (canFitAbove) {
+            mIsAboveIcon = true;
+            targetTop = mTempRect.top - verticalOffset - popupHeight;
+        } else if (canFitBelow || (maxBottom - mTempRect.bottom) >= (mTempRect.top - minTop)) {
+            mIsAboveIcon = false;
+            targetTop = mTempRect.bottom + verticalOffset;
+        } else {
+            mIsAboveIcon = true;
+            targetTop = mTempRect.top - verticalOffset - popupHeight;
+        }
+        int maxAllowedTop = Math.max(minTop, maxBottom - popupHeight);
+        targetTop = Math.max(minTop, Math.min(targetTop, maxAllowedTop));
+
+        mGravity = Gravity.NO_GRAVITY;
+        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) getLayoutParams();
+        lp.gravity = Gravity.TOP | (lp.gravity & Gravity.HORIZONTAL_GRAVITY_MASK);
+        lp.topMargin = targetTop;
+        lp.bottomMargin = 0;
+
+        int minLeft = dragLayer.getLeft() + insets.left;
+        int maxRight = dragLayer.getRight() - insets.right - getMeasuredWidth();
+        if (maxRight >= minLeft) {
+            setX(Math.max(minLeft, Math.min(getX(), maxRight)));
+        }
+    }
+
+    @Override
+    protected void onCreateOpenAnimation(AnimatorSet anim) {
+        super.onCreateOpenAnimation(anim);
+        anim.addListener(new AnimatorListenerAdapter() {
+            @Override
+            public void onAnimationEnd(Animator animation) {
+                ensureChildrenVisible();
+            }
+
+            @Override
+            public void onAnimationCancel(Animator animation) {
+                ensureChildrenVisible();
+            }
+        });
+    }
+
+    private void ensureChildrenVisible() {
+        if (!isOpen()) {
+            return;
+        }
+        setAlpha(1f);
+        setScaleX(1f);
+        setScaleY(1f);
+        resetChildAlphaRecursive(this);
+    }
+
+    private static void resetChildAlphaRecursive(ViewGroup group) {
+        for (int i = 0; i < group.getChildCount(); i++) {
+            View child = group.getChildAt(i);
+            if (child.getVisibility() == VISIBLE) {
+                child.setAlpha(1f);
+            }
+            if (child instanceof ViewGroup nested) {
+                resetChildAlphaRecursive(nested);
+            }
+        }
+    }
+
     private static boolean startSettings(View view) {
         TestLogging.recordEvent(TestProtocol.SEQUENCE_MAIN, "start: startSettings");
         Launcher launcher = Launcher.getLauncher(view.getContext());
         Intent intent = new Intent(Intent.ACTION_APPLICATION_PREFERENCES)
                 .setPackage(launcher.getPackageName())
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
-        launcher.startActivitySafely(view, intent, placeholderInfo(intent));
+        try {
+            launcher.startActivity(intent);
+        } catch (Exception e) {
+            launcher.startActivitySafely(view, intent, placeholderInfo(intent));
+        }
         return true;
     }
 

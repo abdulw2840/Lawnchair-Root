@@ -11,21 +11,25 @@ import android.graphics.drawable.LayerDrawable
 import androidx.core.graphics.ColorUtils
 import com.android.launcher3.R
 
-class DoubleShadowIconDrawable(icon: Drawable, context: Context) : LayerDrawable(emptyArray()) {
+class DoubleShadowIconDrawable(
+    icon: Drawable,
+    context: Context,
+    iconSize: Int = context.resources.getDimensionPixelSize(R.dimen.enhanced_smartspace_icon_size),
+) : LayerDrawable(emptyArray()) {
     private val iconDrawable: Drawable
     private val shadowDrawable: Drawable
 
     init {
-        val iconSize = context.resources.getDimensionPixelSize(R.dimen.enhanced_smartspace_icon_size)
-        val bitmap = Bitmap.createBitmap(iconSize, iconSize, Bitmap.Config.ARGB_8888)
+        val resolvedSize = iconSize.coerceAtLeast(1)
+        val bitmap = Bitmap.createBitmap(resolvedSize, resolvedSize, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
-        icon.setBounds(0, 0, iconSize, iconSize)
+        icon.setBounds(0, 0, resolvedSize, resolvedSize)
         icon.draw(canvas)
         iconDrawable = BitmapDrawable(context.resources, bitmap)
         shadowDrawable = generateShadowDrawable(bitmap, context)
         addLayer(shadowDrawable)
         addLayer(iconDrawable)
-        setBounds(0, 0, iconSize, iconSize)
+        setBounds(0, 0, resolvedSize, resolvedSize)
     }
 
     private fun generateShadowDrawable(iconBitmap: Bitmap, context: Context): Drawable {

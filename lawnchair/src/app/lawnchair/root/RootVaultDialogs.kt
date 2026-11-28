@@ -165,27 +165,17 @@ object RootVaultDialogs {
                 )
             }
             Spacer(Modifier.height(16.dp))
-            OutlinedTextField(
+            PinOutlinedTextField(
                 value = pin,
                 onValueChange = { value ->
-                    if (value.length <= 6 && value.all { it.isDigit() }) {
-                        pin = value
-                        errorRes = null
-                    }
+                    pin = value
+                    errorRes = null
                 },
-                label = { Text(stringResource(hintRes)) },
-                isError = errorRes != null,
-                supportingText = errorRes?.let { res -> { Text(stringResource(res)) } },
-                singleLine = true,
-                visualTransformation = PasswordVisualTransformation('*'),
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.NumberPassword,
-                    imeAction = ImeAction.Done,
-                ),
-                keyboardActions = KeyboardActions(onDone = { submit() }),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .focusRequester(focusRequester),
+                labelRes = hintRes,
+                errorRes = errorRes,
+                imeAction = ImeAction.Done,
+                onImeAction = { submit() },
+                modifier = Modifier.focusRequester(focusRequester),
             )
             Spacer(Modifier.height(16.dp))
             Row(

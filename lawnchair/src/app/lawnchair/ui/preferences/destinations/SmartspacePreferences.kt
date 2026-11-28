@@ -74,6 +74,7 @@ import app.lawnchair.ui.theme.isSelectedThemeDark
 import app.lawnchair.ui.theme.preferenceGroupColor
 import com.android.launcher3.R
 import com.kieronquinn.app.smartspacer.sdk.SmartspacerConstants
+import kotlin.math.roundToInt
 
 @Composable
 fun SmartspacePreferences(
@@ -156,7 +157,27 @@ private fun LawnchairSmartspaceSettings(
                 }
         }
         SmartspaceDateAndTimePreferences()
+        SmartspaceAppearancePreferences()
         SmartspaceWeatherPreferences(smartspaceProvider)
+    }
+}
+
+@Composable
+private fun SmartspaceAppearancePreferences(
+    modifier: Modifier = Modifier,
+) {
+    val prefs2 = preferenceManager2()
+    PreferenceGroup(
+        heading = stringResource(id = R.string.smartspace_appearance),
+        modifier = modifier.padding(top = 8.dp),
+    ) {
+        SliderPreference(
+            label = stringResource(id = R.string.smartspace_size_label),
+            adapter = prefs2.smartspaceSizeFactor.getAdapter(),
+            step = 0.1f,
+            valueRange = 0.8f..1.8f,
+            showAsPercentage = true,
+        )
     }
 }
 
@@ -278,6 +299,7 @@ fun SmartspacePreview(
     val themeRes = if (isSelectedThemeDark) R.style.AppTheme_Dark else R.style.AppTheme_DarkText
     val context = LocalContext.current
     val themedContext = remember(themeRes) { ContextThemeWrapper(context, themeRes) }
+    val sizeFactor by preferenceManager2().smartspaceSizeFactor.getAdapter().state
 
     PreferenceGroup(
         heading = stringResource(id = R.string.preview_label),
@@ -291,10 +313,24 @@ fun SmartspacePreview(
                 AndroidView(
                     factory = {
                         val view = SmartspaceViewContainer(it, previewMode = true)
-                        val height = it.resources
-                            .getDimensionPixelSize(R.dimen.enhanced_smartspace_height)
+                        val height = (
+                            it.resources
+                                .getDimensionPixelSize(R.dimen.enhanced_smartspace_height) *
+                                sizeFactor.coerceAtLeast(1f)
+                            ).roundToInt()
                         view.layoutParams = ViewGroup.LayoutParams(MATCH_PARENT, height)
                         view
+                    },
+                    update = { view ->
+                        val height = (
+                            view.resources
+                                .getDimensionPixelSize(R.dimen.enhanced_smartspace_height) *
+                                sizeFactor.coerceAtLeast(1f)
+                            ).roundToInt()
+                        if (view.layoutParams?.height != height) {
+                            view.layoutParams = ViewGroup.LayoutParams(MATCH_PARENT, height)
+                            view.requestLayout()
+                        }
                     },
                     modifier = Modifier.padding(
                         start = 8.dp,

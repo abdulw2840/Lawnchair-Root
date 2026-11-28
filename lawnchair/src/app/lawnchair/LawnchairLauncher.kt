@@ -49,6 +49,7 @@ import app.lawnchair.theme.ThemeProvider
 import app.lawnchair.ui.popup.LauncherOptionsPopup
 import app.lawnchair.ui.popup.LawnchairShortcut
 import app.lawnchair.util.getThemedIconPacksInstalled
+import app.lawnchair.util.isDefaultLauncher
 import app.lawnchair.util.unsafeLazy
 import app.lawnchair.views.LawnchairFloatingSurfaceView
 import com.android.launcher3.AbstractFloatingView
@@ -153,6 +154,7 @@ class LawnchairLauncher : QuickstepLauncher() {
     }
 
     private lateinit var colorScheme: ColorScheme
+    private var lastDefaultLauncherState: Boolean? = null
     private var hasBackGesture = false
 
     val gestureController by unsafeLazy { GestureController(this) }
@@ -471,6 +473,11 @@ class LawnchairLauncher : QuickstepLauncher() {
 
     override fun onResume() {
         super.onResume()
+        val isDefault = isDefaultLauncher()
+        if (lastDefaultLauncherState != null && lastDefaultLauncherState != isDefault) {
+            model.forceReload()
+        }
+        lastDefaultLauncherState = isDefault
         restartIfPending()
         refreshPredictionContainersFromModel()
         RootHelperManager.INSTANCE.get(this).enforceHiddenPackages(this)

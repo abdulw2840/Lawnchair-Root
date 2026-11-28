@@ -940,6 +940,14 @@
     <string name="enter_hidden_pin_hint">PIN</string>
     <string name="unlock_action">Unlock</string>
     <string name="incorrect_hidden_pin">Incorrect PIN</string>
+    <string name="reset_hidden_pin_action">Reset PIN</string>
+    <string name="reset_hidden_pin_title">Reset Hidden Apps PIN</string>
+    <string name="current_hidden_pin_hint">Current PIN</string>
+    <string name="new_hidden_pin_hint">New 4–6 digit PIN</string>
+    <string name="reset_hidden_pin_confirm">Update PIN</string>
+    <string name="hidden_pin_updated">Hidden Apps PIN updated</string>
+    <string name="smartspace_appearance">Appearance</string>
+    <string name="smartspace_size_label">Size</string>
     <string name="smartspace_weather_city_label">Weather city</string>
     <string name="smartspace_weather_city_hint">e.g. London, Delhi, Tokyo</string>
     <string name="smartspace_weather_tap_to_set">Tap to set weather city</string>

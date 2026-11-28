@@ -51,7 +51,9 @@ class WeatherProvider(context: Context) :
         .flatMapLatest { city ->
             flow {
                 if (city.isEmpty()) {
-                    emit(listOf(buildTarget(context.getString(R.string.smartspace_weather_tap_to_set), 0)))
+                    val localHour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+                    val localIsDay = localHour in 6..17
+                    emit(listOf(buildTarget(context.getString(R.string.smartspace_weather_tap_to_set), 0, localIsDay)))
                     return@flow
                 }
 
@@ -59,8 +61,9 @@ class WeatherProvider(context: Context) :
                 val cachedTemp = prefs2.smartspaceWeatherTemp.firstCached()
                 val cachedDesc = prefs2.smartspaceWeatherDesc.firstCached()
                 val cachedCode = prefs2.smartspaceWeatherCode.firstCached()
+                val cachedIsDay = prefs2.smartspaceWeatherIsDay.firstCached()
                 if (cachedTemp.isNotEmpty() && cachedDesc.isNotEmpty()) {
-                    emit(listOf(buildTarget("$cachedTemp • $cachedDesc", cachedCode)))
+                    emit(listOf(buildTarget("$cachedTemp • $cachedDesc", cachedCode, cachedIsDay)))
                 }
 
                 while (true) {
@@ -69,17 +72,18 @@ class WeatherProvider(context: Context) :
                         prefs2.smartspaceWeatherTemp.set(result.tempText)
                         prefs2.smartspaceWeatherDesc.set(result.descText)
                         prefs2.smartspaceWeatherCode.set(result.code)
-                        emit(listOf(buildTarget("${result.tempText} • ${result.descText}", result.code)))
+                        prefs2.smartspaceWeatherIsDay.set(result.isDay)
+                        emit(listOf(buildTarget("${result.tempText} • ${result.descText}", result.code, result.isDay)))
                     } else if (cachedTemp.isEmpty()) {
-                        emit(listOf(buildTarget(city, 0)))
+                        emit(listOf(buildTarget(city, 0, cachedIsDay)))
                     }
                     delay(REFRESH_INTERVAL_MS)
                 }
             }
         }
 
-    private fun buildTarget(subtitle: String, wmoCode: Int): SmartspaceTarget {
-        val iconRes = wmoToIconRes(wmoCode)
+    private fun buildTarget(subtitle: String, wmoCode: Int, isDay: Boolean): SmartspaceTarget {
+        val iconRes = wmoToIconRes(wmoCode, isDay)
         val city = prefs2.smartspaceWeatherCity.firstCached().trim()
         val action = if (city.isEmpty()) {
             SmartspaceAction(
@@ -119,6 +123,7 @@ class WeatherProvider(context: Context) :
         val tempText: String,
         val descText: String,
         val code: Int,
+        val isDay: Boolean,
     )
 
     private suspend fun fetchWeather(city: String): WeatherResult? = withContext(Dispatchers.IO) {
@@ -136,16 +141,18 @@ class WeatherProvider(context: Context) :
             val resolvedName = first.optString("name", city)
 
             val weatherJson = httpGet(
-                "https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon&current=temperature_2m,weather_code&timezone=auto",
+                "https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon&current=temperature_2m,weather_code,is_day&timezone=auto",
             )
             val current = JSONObject(weatherJson).getJSONObject("current")
             val temp = current.getDouble("temperature_2m").roundToInt()
             val code = current.optInt("weather_code", 0)
+            val isDay = current.optInt("is_day", 1) == 1
 
             WeatherResult(
                 tempText = "${temp}°C",
                 descText = "$resolvedName • ${wmoToLabel(code)}",
                 code = code,
+                isDay = isDay,
             )
         }.getOrNull()
     }
@@ -177,13 +184,14 @@ class WeatherProvider(context: Context) :
         else -> "Fair"
     }
 
-    private fun wmoToIconRes(code: Int): Int = when (code) {
-        0, 1 -> R.drawable.ic_weather_sun
-        2, 3, 45, 48 -> R.drawable.ic_weather_cloud
+    private fun wmoToIconRes(code: Int, isDay: Boolean): Int = when (code) {
+        0 -> if (isDay) R.drawable.ic_weather_sun else R.drawable.ic_weather_moon
+        1, 2 -> if (isDay) R.drawable.ic_weather_partly_cloudy else R.drawable.ic_weather_partly_cloudy_night
+        3, 45, 48 -> R.drawable.ic_weather_cloud
         51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82 -> R.drawable.ic_weather_rain
         71, 73, 75, 77, 85, 86 -> R.drawable.ic_ac_unit
         95, 96, 99 -> R.drawable.ic_weather_storm
-        else -> R.drawable.ic_weather_sun
+        else -> if (isDay) R.drawable.ic_weather_sun else R.drawable.ic_weather_moon
     }
 
     companion object {

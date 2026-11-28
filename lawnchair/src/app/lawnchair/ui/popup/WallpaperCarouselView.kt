@@ -204,12 +204,16 @@ class WallpaperCarouselView @JvmOverloads constructor(
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
-        viewModel.wallpapers.value?.let { displayWallpapers(it) }
+        if (w > 0 && (w != oldw || childCount == 0)) {
+            viewModel.wallpapers.value?.let { displayWallpapers(it) }
+        }
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val targetWidth = calculateTotalWidth().takeIf { it > 0 }
+            ?: resources.getDimensionPixelSize(R.dimen.bg_popup_item_width)
         super.onMeasure(
-            MeasureSpec.makeMeasureSpec(calculateTotalWidth(), MeasureSpec.EXACTLY),
+            MeasureSpec.makeMeasureSpec(targetWidth, MeasureSpec.EXACTLY),
             heightMeasureSpec,
         )
     }
