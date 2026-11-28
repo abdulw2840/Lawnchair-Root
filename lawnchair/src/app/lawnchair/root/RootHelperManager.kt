@@ -4,6 +4,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
+import android.content.pm.PackageManager
 import android.os.IBinder
 import android.widget.Toast
 import app.lawnchair.preferences.PreferenceManager
@@ -65,6 +66,26 @@ class RootHelperManager(private val context: Context) {
             "pm unhide $packageName && pm enable $packageName"
         }
         runRootCommand(cmd)
+    }
+
+    suspend fun rehideIfExposed(context: Context, packageName: String) = withContext(Dispatchers.IO) {
+        val isEnabled = runCatching {
+            val flags = PackageManager.MATCH_DISABLED_COMPONENTS or PackageManager.MATCH_UNINSTALLED_PACKAGES
+            context.packageManager.getApplicationInfo(packageName, flags).enabled
+        }.getOrDefault(false)
+        if (isEnabled) {
+            hideAppWithRoot(packageName, true)
+        }
+    }
+
+    fun enforceHiddenPackages(context: Context) {
+        val hidden = PreferenceManager2.getInstance(context).rootHiddenApps.firstCached()
+        if (hidden.isEmpty()) return
+        scope.launch {
+            hidden.forEach { pkg ->
+                rehideIfExposed(context, pkg)
+            }
+        }
     }
 
     suspend fun freezeApp(packageName: String, freeze: Boolean): Boolean = withContext(Dispatchers.IO) {

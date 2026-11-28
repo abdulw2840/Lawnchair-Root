@@ -189,6 +189,16 @@
             android:foregroundServiceType="dataSync" />
 
         <receiver
+            android:name="app.lawnchair.root.RootHiddenPackageReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.PACKAGE_CHANGED" />
+                <action android:name="android.intent.action.PACKAGE_ADDED" />
+                <data android:scheme="package" />
+            </intent-filter>
+        </receiver>
+
+        <receiver
             android:name="app.lawnchair.smartspace.SmartspaceAppWidgetProvider"
             android:exported="false">
             <intent-filter>

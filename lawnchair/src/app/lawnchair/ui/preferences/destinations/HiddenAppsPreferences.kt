@@ -243,12 +243,20 @@ private fun RootAppManagementScreen(
         val perform = {
             msdl.playToken(MSDLToken.TAP_MEDIUM_EMPHASIS)
             scope.launch {
+                val previous = activePackages
+                if (!enableAction) {
+                    // Remove from tracked set before unhiding so RootHiddenPackageReceiver won't re-hide it
+                    onUpdatePackages(previous - pkg)
+                }
                 val ok = onExecuteRoot(rootManager, pkg, enableAction)
                 if (ok) {
-                    val updated = activePackages.toMutableSet()
-                    if (enableAction) updated.add(pkg) else updated.remove(pkg)
-                    onUpdatePackages(updated)
+                    if (enableAction) {
+                        onUpdatePackages(previous + pkg)
+                    }
                 } else {
+                    if (!enableAction) {
+                        onUpdatePackages(previous)
+                    }
                     Toast.makeText(context, context.getString(failureToastRes), Toast.LENGTH_SHORT).show()
                 }
             }
