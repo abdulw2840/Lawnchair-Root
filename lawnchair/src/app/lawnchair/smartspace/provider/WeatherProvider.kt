@@ -1,7 +1,9 @@
 package app.lawnchair.smartspace.provider
 
 import android.content.Context
+import android.content.Intent
 import android.graphics.drawable.Icon
+import android.net.Uri
 import app.lawnchair.preferences2.PreferenceManager2
 import app.lawnchair.preferences2.firstCached
 import app.lawnchair.smartspace.model.SmartspaceAction
@@ -77,17 +79,24 @@ class WeatherProvider(context: Context) :
 
     private fun buildTarget(subtitle: String, wmoCode: Int): SmartspaceTarget {
         val iconRes = wmoToIconRes(wmoCode)
-        val openSettingsIntent = PreferenceActivity.createIntent(context, Smartspace)
+        val city = prefs2.smartspaceWeatherCity.firstCached().trim()
+        val clickIntent = if (city.isEmpty()) {
+            PreferenceActivity.createIntent(context, Smartspace)
+        } else {
+            Intent(
+                Intent.ACTION_VIEW,
+                Uri.parse("https://www.google.com/search?q=weather+${URLEncoder.encode(city, "UTF-8")}"),
+            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
         val action = SmartspaceAction(
             id = "omarchyWeatherAction",
-            title = subtitle,
+            title = "",
             subtitle = subtitle,
             icon = Icon.createWithResource(context, iconRes),
-            intent = openSettingsIntent,
+            intent = clickIntent,
         )
         return SmartspaceTarget(
             id = "omarchyWeather",
-            headerAction = action,
             baseAction = action,
             score = SmartspaceScores.SCORE_WEATHER,
             featureType = SmartspaceTarget.FeatureType.FEATURE_WEATHER,

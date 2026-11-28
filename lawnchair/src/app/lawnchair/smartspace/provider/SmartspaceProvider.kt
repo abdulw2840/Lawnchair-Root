@@ -2,6 +2,8 @@ package app.lawnchair.smartspace.provider
 
 import android.app.Activity
 import android.content.Context
+import app.lawnchair.preferences2.PreferenceManager2
+import app.lawnchair.preferences2.firstCached
 import app.lawnchair.smartspace.model.SmartspaceAction
 import app.lawnchair.smartspace.model.SmartspaceTarget
 import app.lawnchair.ui.preferences.PreferenceActivity
@@ -44,14 +46,23 @@ class SmartspaceProvider @Inject constructor(
         )
     val targets = state
         .map {
+            val filtered = filterDuplicateWeather(it.targets)
             if (it.requiresSetup.isNotEmpty()) {
-                listOf(setupTarget) + it.targets
+                listOf(setupTarget) + filtered
             } else {
-                it.targets
+                filtered
             }
         }
     val previewTargets = state
-        .map { it.targets }
+        .map { filterDuplicateWeather(it.targets) }
+
+    private fun filterDuplicateWeather(targets: List<SmartspaceTarget>): List<SmartspaceTarget> {
+        val useCustomWeather = PreferenceManager2.getInstance(context).smartspaceWeather.firstCached()
+        if (!useCustomWeather) return targets
+        return targets.filterNot {
+            it.featureType == SmartspaceTarget.FeatureType.FEATURE_WEATHER && it.id != "omarchyWeather"
+        }
+    }
 
     private val setupTarget = SmartspaceTarget(
         id = "smartspaceSetup",
