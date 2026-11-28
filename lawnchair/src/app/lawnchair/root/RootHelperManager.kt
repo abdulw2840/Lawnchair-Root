@@ -59,7 +59,11 @@ class RootHelperManager(private val context: Context) {
     }
 
     suspend fun hideAppWithRoot(packageName: String, hide: Boolean): Boolean = withContext(Dispatchers.IO) {
-        val cmd = if (hide) "pm hide $packageName" else "pm unhide $packageName"
+        val cmd = if (hide) {
+            "pm disable $packageName && pm hide $packageName"
+        } else {
+            "pm unhide $packageName && pm enable $packageName"
+        }
         runRootCommand(cmd)
     }
 
