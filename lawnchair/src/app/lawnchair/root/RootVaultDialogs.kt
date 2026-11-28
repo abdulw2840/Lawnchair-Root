@@ -29,13 +29,14 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import app.lawnchair.views.ComposeBottomSheet
 import com.android.launcher3.R
+import com.android.launcher3.views.ActivityContext
 
 object RootVaultDialogs {
 
-    fun showSetPinAndHideDialog(
-        context: Context,
+    fun <T> showSetPinAndHideDialog(
+        context: T,
         onPinConfirmed: (String) -> Unit,
-    ) {
+    ) where T : Context, T : ActivityContext {
         ComposeBottomSheet.show(
             context = context,
             contentPaddings = PaddingValues(horizontal = 24.dp, vertical = 20.dp),
@@ -50,11 +51,11 @@ object RootVaultDialogs {
         }
     }
 
-    fun showEnterPinDialog(
-        context: Context,
+    fun <T> showEnterPinDialog(
+        context: T,
         expectedPin: String,
         onUnlocked: () -> Unit,
-    ) {
+    ) where T : Context, T : ActivityContext {
         ComposeBottomSheet.show(
             context = context,
             contentPaddings = PaddingValues(horizontal = 24.dp, vertical = 20.dp),
