@@ -145,9 +145,9 @@ class HeadlessWidgetsManager @Inject constructor(
             .putExtra(AppWidgetManager.EXTRA_APPWIDGET_OPTIONS, createWidgetOptions())
 
         private fun createWidgetOptions(): Bundle {
-            val idp = LauncherAppState.getIDP(context)
-            return WidgetSizes.getWidgetSizeOptions(context, info.provider, idp.numColumns, 1).apply {
-                putString("attached-launcher-identifier", context.packageName)
+            val idp = LauncherAppState.getIDP(manager.context)
+            return WidgetSizes.getWidgetSizeOptions(manager.context, info.provider, idp.numColumns, 1).apply {
+                putString("attached-launcher-identifier", manager.context.packageName)
                 putBoolean("com.google.android.apps.gsa.widget.PREINSTALLED", true)
             }
         }
