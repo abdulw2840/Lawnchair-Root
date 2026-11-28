@@ -944,6 +944,7 @@
     <string name="smartspace_weather_city_hint">e.g. London, Delhi, Tokyo</string>
     <string name="smartspace_weather_tap_to_set">Tap to set weather city</string>
     <string name="smartspace_weather_refresh">Refresh weather</string>
+    <string name="smartspace_weather_refreshing">Refreshing weather…</string>
     <plurals name="apps_count">
         <item quantity="one">%1$d app</item>
         <item quantity="other">%1$d apps</item>

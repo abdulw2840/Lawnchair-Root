@@ -20,6 +20,7 @@
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_marginStart="@dimen/enhanced_smartspace_icon_margin"
+        app:layout_goneMarginStart="0dp"
         android:ellipsize="none"
         android:textColor="?android:attr/textColorPrimary"
         app:layout_constraintBaseline_toBaselineOf="@+id/subtitle_text"

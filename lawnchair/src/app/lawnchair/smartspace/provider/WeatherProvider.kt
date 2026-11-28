@@ -1,9 +1,10 @@
 package app.lawnchair.smartspace.provider
 
 import android.content.Context
-import android.content.Intent
 import android.graphics.drawable.Icon
-import android.net.Uri
+import android.os.Handler
+import android.os.Looper
+import android.widget.Toast
 import app.lawnchair.preferences2.PreferenceManager2
 import app.lawnchair.preferences2.firstCached
 import app.lawnchair.smartspace.model.SmartspaceAction
@@ -80,21 +81,32 @@ class WeatherProvider(context: Context) :
     private fun buildTarget(subtitle: String, wmoCode: Int): SmartspaceTarget {
         val iconRes = wmoToIconRes(wmoCode)
         val city = prefs2.smartspaceWeatherCity.firstCached().trim()
-        val clickIntent = if (city.isEmpty()) {
-            PreferenceActivity.createIntent(context, Smartspace)
+        val action = if (city.isEmpty()) {
+            SmartspaceAction(
+                id = "omarchyWeatherAction",
+                title = "",
+                subtitle = subtitle,
+                icon = Icon.createWithResource(context, iconRes),
+                intent = PreferenceActivity.createIntent(context, Smartspace),
+            )
         } else {
-            Intent(
-                Intent.ACTION_VIEW,
-                Uri.parse("https://www.google.com/search?q=weather+${URLEncoder.encode(city, "UTF-8")}"),
-            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            SmartspaceAction(
+                id = "omarchyWeatherAction",
+                title = "",
+                subtitle = subtitle,
+                icon = Icon.createWithResource(context, iconRes),
+                onClick = Runnable {
+                    refreshNow()
+                    Handler(Looper.getMainLooper()).post {
+                        Toast.makeText(
+                            context,
+                            R.string.smartspace_weather_refreshing,
+                            Toast.LENGTH_SHORT,
+                        ).show()
+                    }
+                },
+            )
         }
-        val action = SmartspaceAction(
-            id = "omarchyWeatherAction",
-            title = "",
-            subtitle = subtitle,
-            icon = Icon.createWithResource(context, iconRes),
-            intent = clickIntent,
-        )
         return SmartspaceTarget(
             id = "omarchyWeather",
             baseAction = action,

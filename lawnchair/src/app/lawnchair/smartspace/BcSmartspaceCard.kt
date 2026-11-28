@@ -77,6 +77,8 @@ class BcSmartspaceCard @JvmOverloads constructor(
             }
             setSubtitle(subtitle, headerAction.contentDescription)
             updateIconTint()
+        } else {
+            subtitleTextView?.isGone = true
         }
 
         if (baseAction != null && baseActionIconSubtitleView != null) {
@@ -155,6 +157,7 @@ class BcSmartspaceCard @JvmOverloads constructor(
 
     private fun setSubtitle(subtitle: CharSequence?, charSequence2: CharSequence?) {
         val subtitleView = subtitleTextView ?: return
+        subtitleView.isGone = subtitle.isNullOrEmpty()
         subtitleView.text = subtitle
         subtitleTextView!!.setCompoundDrawablesRelative(
             if (subtitle.isNullOrEmpty()) null else iconDrawable,
