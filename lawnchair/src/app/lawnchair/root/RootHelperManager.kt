@@ -130,6 +130,7 @@ class RootHelperManager(private val context: Context) {
     }
 
     companion object {
+        @JvmField
         val INSTANCE = MainThreadInitializedObject(::RootHelperManager)
     }
 }
