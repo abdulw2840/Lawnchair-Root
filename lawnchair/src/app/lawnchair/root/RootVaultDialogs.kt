@@ -1,13 +1,33 @@
 package app.lawnchair.root
 
-import android.app.AlertDialog
 import android.content.Context
-import android.text.InputFilter
-import android.text.InputType
-import android.view.ViewGroup
-import android.widget.EditText
-import android.widget.FrameLayout
-import android.widget.Toast
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import app.lawnchair.views.ComposeBottomSheet
 import com.android.launcher3.R
 
 object RootVaultDialogs {
@@ -16,29 +36,18 @@ object RootVaultDialogs {
         context: Context,
         onPinConfirmed: (String) -> Unit,
     ) {
-        val input = createPinInput(context, context.getString(R.string.set_hidden_pin_hint))
-        val container = wrapInput(context, input)
-
-        val dialog = AlertDialog.Builder(context)
-            .setTitle(R.string.set_hidden_pin_title)
-            .setMessage(R.string.set_hidden_pin_message)
-            .setView(container)
-            .setNegativeButton(android.R.string.cancel, null)
-            .setPositiveButton(R.string.set_hidden_pin_confirm, null)
-            .create()
-
-        dialog.setOnShowListener {
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                val pin = input.text?.toString()?.trim().orEmpty()
-                if (pin.length in 4..6 && pin.all { it.isDigit() }) {
-                    dialog.dismiss()
+        ComposeBottomSheet.show(
+            context = context,
+            contentPaddings = PaddingValues(horizontal = 24.dp, vertical = 20.dp),
+        ) {
+            SetHiddenPinContent(
+                onDismiss = { close(true) },
+                onConfirm = { pin ->
+                    close(true)
                     onPinConfirmed(pin)
-                } else {
-                    Toast.makeText(context, R.string.invalid_hidden_pin, Toast.LENGTH_SHORT).show()
-                }
-            }
+                },
+            )
         }
-        dialog.show()
     }
 
     fun showEnterPinDialog(
@@ -46,53 +55,148 @@ object RootVaultDialogs {
         expectedPin: String,
         onUnlocked: () -> Unit,
     ) {
-        val input = createPinInput(context, context.getString(R.string.enter_hidden_pin_hint))
-        val container = wrapInput(context, input)
-
-        val dialog = AlertDialog.Builder(context)
-            .setTitle(R.string.enter_hidden_pin_title)
-            .setView(container)
-            .setNegativeButton(android.R.string.cancel, null)
-            .setPositiveButton(R.string.unlock_action, null)
-            .create()
-
-        dialog.setOnShowListener {
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                val entered = input.text?.toString()?.trim().orEmpty()
-                if (entered == expectedPin) {
-                    dialog.dismiss()
+        ComposeBottomSheet.show(
+            context = context,
+            contentPaddings = PaddingValues(horizontal = 24.dp, vertical = 20.dp),
+        ) {
+            EnterHiddenPinContent(
+                expectedPin = expectedPin,
+                onDismiss = { close(true) },
+                onUnlocked = {
+                    close(true)
                     onUnlocked()
-                } else {
-                    input.setText("")
-                    Toast.makeText(context, R.string.incorrect_hidden_pin, Toast.LENGTH_SHORT).show()
+                },
+            )
+        }
+    }
+
+    @Composable
+    fun SetHiddenPinContent(
+        onDismiss: () -> Unit,
+        onConfirm: (String) -> Unit,
+    ) {
+        var pin by remember { mutableStateOf("") }
+        var errorRes by remember { mutableStateOf<Int?>(null) }
+
+        val submit = {
+            if (pin.length in 4..6 && pin.all { it.isDigit() }) {
+                onConfirm(pin)
+            } else {
+                errorRes = R.string.invalid_hidden_pin
+            }
+        }
+
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Text(
+                text = stringResource(R.string.set_hidden_pin_title),
+                style = MaterialTheme.typography.headlineSmall,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Spacer(Modifier.height(10.dp))
+            Text(
+                text = stringResource(R.string.set_hidden_pin_message),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(16.dp))
+            OutlinedTextField(
+                value = pin,
+                onValueChange = { value ->
+                    if (value.length <= 6 && value.all { it.isDigit() }) {
+                        pin = value
+                        errorRes = null
+                    }
+                },
+                label = { Text(stringResource(R.string.set_hidden_pin_hint)) },
+                isError = errorRes != null,
+                supportingText = errorRes?.let { res -> { Text(stringResource(res)) } },
+                singleLine = true,
+                visualTransformation = PasswordVisualTransformation('*'),
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.NumberPassword,
+                    imeAction = ImeAction.Done,
+                ),
+                keyboardActions = KeyboardActions(onDone = { submit() }),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(16.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+            ) {
+                TextButton(onClick = onDismiss) {
+                    Text(stringResource(android.R.string.cancel))
+                }
+                Button(
+                    onClick = submit,
+                    modifier = Modifier.padding(start = 8.dp),
+                ) {
+                    Text(stringResource(R.string.set_hidden_pin_confirm))
                 }
             }
         }
-        dialog.show()
     }
 
-    private fun createPinInput(context: Context, hint: String): EditText {
-        return EditText(context).apply {
-            this.hint = hint
-            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
-            filters = arrayOf(InputFilter.LengthFilter(6))
-            isSingleLine = true
+    @Composable
+    fun EnterHiddenPinContent(
+        expectedPin: String,
+        onDismiss: () -> Unit,
+        onUnlocked: () -> Unit,
+    ) {
+        var pin by remember { mutableStateOf("") }
+        var errorRes by remember { mutableStateOf<Int?>(null) }
+
+        val submit = {
+            if (pin == expectedPin) {
+                onUnlocked()
+            } else {
+                pin = ""
+                errorRes = R.string.incorrect_hidden_pin
+            }
         }
-    }
 
-    private fun wrapInput(context: Context, editText: EditText): FrameLayout {
-        val horizontalMargin = (24 * context.resources.displayMetrics.density).toInt()
-        val topMargin = (8 * context.resources.displayMetrics.density).toInt()
-        return FrameLayout(context).apply {
-            addView(
-                editText,
-                FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                ).apply {
-                    setMargins(horizontalMargin, topMargin, horizontalMargin, 0)
-                },
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Text(
+                text = stringResource(R.string.enter_hidden_pin_title),
+                style = MaterialTheme.typography.headlineSmall,
+                color = MaterialTheme.colorScheme.onSurface,
             )
+            Spacer(Modifier.height(16.dp))
+            OutlinedTextField(
+                value = pin,
+                onValueChange = { value ->
+                    if (value.length <= 6 && value.all { it.isDigit() }) {
+                        pin = value
+                        errorRes = null
+                    }
+                },
+                label = { Text(stringResource(R.string.enter_hidden_pin_hint)) },
+                isError = errorRes != null,
+                supportingText = errorRes?.let { res -> { Text(stringResource(res)) } },
+                singleLine = true,
+                visualTransformation = PasswordVisualTransformation('*'),
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.NumberPassword,
+                    imeAction = ImeAction.Done,
+                ),
+                keyboardActions = KeyboardActions(onDone = { submit() }),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(16.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+            ) {
+                TextButton(onClick = onDismiss) {
+                    Text(stringResource(android.R.string.cancel))
+                }
+                Button(
+                    onClick = submit,
+                    modifier = Modifier.padding(start = 8.dp),
+                ) {
+                    Text(stringResource(R.string.unlock_action))
+                }
+            }
         }
     }
 }

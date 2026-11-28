@@ -245,6 +245,7 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
 
                             QsbIconId.CLEAR -> {
                                 input.reset()
+                                queryEmpty = true
                                 searchAlgorithm?.doZeroStateSearch(this@AllAppsSearchInput)
                                 updateHint()
                             }
@@ -300,6 +301,7 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
         // https://stackoverflow.com/questions/72781705/jetpack-compose-view-not-drawing-when-coming-back-to-fragment/77496737#77496737
         qsbShell.addOnAttachStateChangeListener(object : OnAttachStateChangeListener {
             override fun onViewAttachedToWindow(v: View) {
+                queryEmpty = input.text.isNullOrEmpty()
                 requestLayout()
                 qsbShell.disposeComposition()
             }
@@ -571,6 +573,7 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
     }
 
     override fun clearSearchResult() {
+        queryEmpty = true
         if (apps.setSearchResults(null)) {
             notifyResultChanged()
         }

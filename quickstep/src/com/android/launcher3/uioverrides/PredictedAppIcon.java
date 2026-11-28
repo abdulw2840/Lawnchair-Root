@@ -213,6 +213,12 @@ public class PredictedAppIcon extends DoubleShadowBubbleTextView {
 
     @Override
     public void applyIconAndLabel(ItemInfoWithIcon info) {
+        String pkg = info.getTargetPackage();
+        if (pkg != null && app.lawnchair.preferences2.PreferenceCacheExtensionsKt
+                .firstCached(app.lawnchair.preferences2.PreferenceManager2.getInstance(getContext()).getRootFrozenApps())
+                .contains(pkg)) {
+            info.runtimeStatusFlags |= ItemInfoWithIcon.FLAG_DISABLED_SUSPENDED;
+        }
         super.applyIconAndLabel(info);
         if (getIcon().isThemed()) {
             mPlateColor.endColor = ColorTokens.PredictedPlateColor.resolveColor(getContext());

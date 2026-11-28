@@ -22,6 +22,7 @@ import android.graphics.Bitmap
 import android.widget.Toast
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -31,9 +32,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.BasicAlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -86,6 +90,7 @@ private fun resolvePackageInfo(context: Context, packageName: String): ResolvedR
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HiddenAppsPreferences(
     modifier: Modifier = Modifier,
@@ -101,6 +106,7 @@ fun HiddenAppsPreferences(
         mutableStateOf(initiallyUnlocked || savedPin.isEmpty())
     }
     var pinInput by remember { mutableStateOf("") }
+    var pendingSetPinAction by remember { mutableStateOf<(() -> Unit)?>(null) }
 
     val pageTitle = if (hiddenPackages.isEmpty()) {
         stringResource(id = R.string.hidden_apps_label)
@@ -136,7 +142,7 @@ fun HiddenAppsPreferences(
                     },
                     label = { Text(stringResource(id = R.string.enter_hidden_pin_hint)) },
                     singleLine = true,
-                    visualTransformation = PasswordVisualTransformation(),
+                    visualTransformation = PasswordVisualTransformation('*'),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -169,10 +175,7 @@ fun HiddenAppsPreferences(
         onUpdatePackages = { adapter.onChange(it) },
         onBeforeActivate = { proceed ->
             if (savedPin.isEmpty()) {
-                RootVaultDialogs.showSetPinAndHideDialog(context) { newPin ->
-                    pinAdapter.onChange(newPin)
-                    proceed()
-                }
+                pendingSetPinAction = proceed
             } else {
                 proceed()
             }
@@ -180,6 +183,27 @@ fun HiddenAppsPreferences(
         onExecuteRoot = { root, pkg, enableAction -> root.hideAppWithRoot(pkg, enableAction) },
         modifier = modifier,
     )
+
+    if (pendingSetPinAction != null) {
+        BasicAlertDialog(onDismissRequest = { pendingSetPinAction = null }) {
+            Surface(
+                shape = MaterialTheme.shapes.extraLarge,
+                tonalElevation = 6.dp,
+            ) {
+                Box(modifier = Modifier.padding(24.dp)) {
+                    RootVaultDialogs.SetHiddenPinContent(
+                        onDismiss = { pendingSetPinAction = null },
+                        onConfirm = { newPin ->
+                            pinAdapter.onChange(newPin)
+                            val action = pendingSetPinAction
+                            pendingSetPinAction = null
+                            action?.invoke()
+                        },
+                    )
+                }
+            }
+        }
+    }
 }
 
 @Composable
