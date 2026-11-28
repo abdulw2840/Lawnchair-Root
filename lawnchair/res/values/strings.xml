@@ -945,8 +945,6 @@
     <string name="smartspace_weather_tap_to_set">Tap to set weather city</string>
     <string name="smartspace_weather_refresh">Refresh weather</string>
     <string name="smartspace_weather_refreshing">Refreshing weather…</string>
-    <string name="clock_widget_label">Clock (Google Sans)</string>
-    <string name="clock_widget_description">Minimal digital clock with Google Sans font</string>
     <plurals name="apps_count">
         <item quantity="one">%1$d app</item>
         <item quantity="other">%1$d apps</item>
