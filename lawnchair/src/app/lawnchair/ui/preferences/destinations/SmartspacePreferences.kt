@@ -21,16 +21,29 @@ import android.view.ContextThemeWrapper
 import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import androidx.compose.animation.Crossfade
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.BasicAlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -46,6 +59,7 @@ import app.lawnchair.smartspace.model.SmartspaceMode
 import app.lawnchair.smartspace.model.SmartspaceTimeFormat
 import app.lawnchair.smartspace.model.Smartspacer
 import app.lawnchair.smartspace.provider.SmartspaceProvider
+import app.lawnchair.smartspace.provider.WeatherProvider
 import app.lawnchair.ui.preferences.LocalIsExpandedScreen
 import app.lawnchair.ui.preferences.components.controls.ClickablePreference
 import app.lawnchair.ui.preferences.components.controls.ListPreference
@@ -142,6 +156,93 @@ private fun LawnchairSmartspaceSettings(
                 }
         }
         SmartspaceDateAndTimePreferences()
+        SmartspaceWeatherPreferences(smartspaceProvider)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SmartspaceWeatherPreferences(
+    smartspaceProvider: SmartspaceProvider,
+) {
+    val prefs2 = preferenceManager2()
+    val weatherEnabled by prefs2.smartspaceWeather.getAdapter().state
+    val cityAdapter = prefs2.smartspaceWeatherCity.getAdapter()
+    val city by cityAdapter.state
+    val cachedTemp by prefs2.smartspaceWeatherTemp.getAdapter().state
+    val cachedDesc by prefs2.smartspaceWeatherDesc.getAdapter().state
+    var showCityDialog by remember { mutableStateOf(false) }
+
+    val weatherProvider = remember(smartspaceProvider) {
+        smartspaceProvider.dataSources.filterIsInstance<WeatherProvider>().firstOrNull()
+    }
+
+    ExpandAndShrink(visible = weatherEnabled) {
+        PreferenceGroup(
+            heading = stringResource(id = R.string.smartspace_weather),
+            modifier = Modifier.padding(top = 8.dp),
+        ) {
+            ClickablePreference(
+                label = stringResource(id = R.string.smartspace_weather_city_label),
+                subtitle = city.ifBlank { stringResource(id = R.string.smartspace_weather_tap_to_set) },
+                onClick = { showCityDialog = true },
+            )
+            if (city.isNotBlank()) {
+                ClickablePreference(
+                    label = stringResource(id = R.string.smartspace_weather_refresh),
+                    subtitle = if (cachedTemp.isNotBlank() && cachedDesc.isNotBlank()) {
+                        "$cachedTemp • $cachedDesc"
+                    } else {
+                        null
+                    },
+                    onClick = { weatherProvider?.refreshNow() },
+                )
+            }
+        }
+    }
+
+    if (showCityDialog) {
+        var cityInput by remember(city) { mutableStateOf(city) }
+        BasicAlertDialog(onDismissRequest = { showCityDialog = false }) {
+            Surface(
+                shape = MaterialTheme.shapes.extraLarge,
+                tonalElevation = 6.dp,
+            ) {
+                Column(modifier = Modifier.padding(24.dp)) {
+                    Text(
+                        text = stringResource(id = R.string.smartspace_weather_city_label),
+                        style = MaterialTheme.typography.headlineSmall,
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    OutlinedTextField(
+                        value = cityInput,
+                        onValueChange = { cityInput = it },
+                        label = { Text(stringResource(id = R.string.smartspace_weather_city_hint)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End,
+                    ) {
+                        TextButton(onClick = { showCityDialog = false }) {
+                            Text(stringResource(id = android.R.string.cancel))
+                        }
+                        Button(
+                            onClick = {
+                                cityAdapter.onChange(cityInput.trim())
+                                weatherProvider?.refreshNow()
+                                showCityDialog = false
+                            },
+                            modifier = Modifier.padding(start = 8.dp),
+                        ) {
+                            Text(stringResource(id = android.R.string.ok))
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 

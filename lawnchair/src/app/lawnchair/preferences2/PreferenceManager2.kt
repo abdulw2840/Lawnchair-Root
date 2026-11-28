@@ -346,6 +346,31 @@ class PreferenceManager2 @Inject constructor(
         defaultValue = "",
     )
 
+    val smartspaceWeather = preference(
+        key = booleanPreferencesKey(name = "smartspace_weather"),
+        defaultValue = true,
+    )
+
+    val smartspaceWeatherCity = preference(
+        key = stringPreferencesKey(name = "smartspace_weather_city"),
+        defaultValue = "",
+    )
+
+    val smartspaceWeatherTemp = preference(
+        key = stringPreferencesKey(name = "smartspace_weather_temp"),
+        defaultValue = "",
+    )
+
+    val smartspaceWeatherDesc = preference(
+        key = stringPreferencesKey(name = "smartspace_weather_desc"),
+        defaultValue = "",
+    )
+
+    val smartspaceWeatherCode = preference(
+        key = intPreferencesKey(name = "smartspace_weather_code"),
+        defaultValue = 0,
+    )
+
     val roundedWidgets = preference(
         key = booleanPreferencesKey(name = "rounded_widgets"),
         defaultValue = context.resources.getBoolean(R.bool.config_default_rounded_widgets),
