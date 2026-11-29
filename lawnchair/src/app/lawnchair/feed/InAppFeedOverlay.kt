@@ -292,7 +292,7 @@ class InAppFeedOverlay(
                                 launcher = launcher,
                                 mode = modeState,
                                 progress = progressState,
-                                onCategoryBarBoundsChanged = { bounds ->
+                                onCategoryBarBoundsChange = { bounds ->
                                     categoryBarBounds = bounds
                                 },
                                 onClose = { hideOverlay(animate = true) },
@@ -490,7 +490,7 @@ private fun InAppFeedOverlayContent(
     launcher: LawnchairLauncher,
     mode: InAppFeedMode,
     progress: Float,
-    onCategoryBarBoundsChanged: (Rect) -> Unit,
+    onCategoryBarBoundsChange: (Rect) -> Unit,
     onClose: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
@@ -611,7 +611,7 @@ private fun InAppFeedOverlayContent(
                 modifier = Modifier
                     .fillMaxWidth()
                     .onGloballyPositioned { coords ->
-                        onCategoryBarBoundsChanged(coords.boundsInRoot())
+                        onCategoryBarBoundsChange(coords.boundsInRoot())
                     },
             ) {
                 items(NewsSource.entries, key = { it.id }) { candidate ->
