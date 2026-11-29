@@ -125,9 +125,10 @@ class WallpaperService @Inject constructor(
                 toDelete.add(wallpaper)
                 continue
             }
-            val existing = keptByChecksum[wallpaper.checksum]
+            val key = wallpaper.checksum ?: wallpaper.imagePath
+            val existing = keptByChecksum[key]
             if (existing == null) {
-                keptByChecksum[wallpaper.checksum] = wallpaper
+                keptByChecksum[key] = wallpaper
             } else {
                 toDelete.add(wallpaper)
             }

@@ -204,5 +204,4 @@ class WeatherProvider(context: Context) :
         95, 96, 99 -> R.drawable.ic_weather_storm
         else -> if (isDay) R.drawable.ic_weather_sun else R.drawable.ic_weather_moon
     }
-
 }

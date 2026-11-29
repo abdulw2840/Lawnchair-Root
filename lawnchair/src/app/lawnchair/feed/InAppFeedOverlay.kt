@@ -99,7 +99,7 @@ class InAppFeedOverlay(
     private var progressState by mutableFloatStateOf(0f)
     private var modeState by mutableStateOf(InAppFeedMode.NEWS_READER)
     private var animator: ValueAnimator? = null
-    private var lastFlingVelocity = 0
+    private var lastFlingVelocity = 0f
     private var isDragging = false
 
     val isVisible: Boolean
@@ -175,14 +175,14 @@ class InAppFeedOverlay(
         cb?.onOverlayScrollChanged(progressState)
     }
 
-    override fun onFlingVelocity(velocity: Int) {
+    override fun onFlingVelocity(velocity: Float) {
         lastFlingVelocity = velocity
     }
 
     override fun onScrollInteractionBegin() {
         animator?.cancel()
         isDragging = true
-        lastFlingVelocity = 0
+        lastFlingVelocity = 0f
         if (!attached) attach()
         ensureView()
     }
@@ -442,7 +442,7 @@ class InAppFeedOverlay(
     companion object {
         private const val OPEN_THRESHOLD = 0.30f
         private const val QUICK_LAUNCH_THRESHOLD = 0.25f
-        private const val FLING_VELOCITY_THRESHOLD = 600
+        private const val FLING_VELOCITY_THRESHOLD = 600f
         private const val ANIM_DURATION_MS = 240L
         private const val QUICK_SETTLE_MS = 160L
     }

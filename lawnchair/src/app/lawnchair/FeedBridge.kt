@@ -167,7 +167,6 @@ class FeedBridge(private val context: Context) {
             provider == PROVIDER_GOOGLE_DISCOVER
 
         const val PROVIDER_AUTO = ""
-        const val PROVIDER_AUTO = ""
         const val PROVIDER_BUILTIN_NEWS = "app.lawnchair.feed.NEWS"
         const val PROVIDER_BRAVE = "app.lawnchair.feed.BRAVE"
         const val PROVIDER_GOOGLE_DISCOVER = "app.lawnchair.feed.GOOGLE_DISCOVER"
