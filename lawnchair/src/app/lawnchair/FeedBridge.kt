@@ -47,22 +47,32 @@ class FeedBridge(private val context: Context) {
 
     @JvmOverloads
     fun resolveBridge(customPackage: String = prefs.feedProvider.get()): BridgeInfo? {
+        if (isInternalProvider(customPackage)) return null
         val customBridge = customBridgeOrNull(customPackage)
-        val feedProvider = customPackage.toBoolean()
         return when {
             customBridge != null -> customBridge
-            !shouldUseFeed && !feedProvider -> null
-            else -> bridgePackages.firstOrNull { it.isAvailable() }
+            customPackage.isNotBlank() && shouldUseFeed -> resolveAnyInstalledBridge()
+            !shouldUseFeed && customPackage.isBlank() -> null
+            else -> resolveAnyInstalledBridge()
         }
     }
 
+    fun hasWorkingExternalBridge(): Boolean = resolveAnyInstalledBridge() != null
+
+    fun resolveAnyInstalledBridge(): BridgeInfo? {
+        val primary = bridgePackages.firstOrNull { it.isAvailable() }
+        if (primary != null) return primary
+        return getAvailableProviders(context)
+            .filter { !shouldUseFeed || it.packageName != GOOGLE_APP_PACKAGE }
+            .map { CustomBridgeInfo(it.packageName) }
+            .firstOrNull { it.isAvailable() }
+    }
+
     private fun customBridgeOrNull(customPackage: String = prefs.feedProvider.get()): CustomBridgeInfo? {
-        return if (customPackage.isNotBlank()) {
-            val bridge = CustomBridgeInfo(customPackage)
-            if (bridge.isAvailable()) bridge else null
-        } else {
-            null
-        }
+        if (customPackage.isBlank() || isInternalProvider(customPackage)) return null
+        if (shouldUseFeed && customPackage == GOOGLE_APP_PACKAGE) return null
+        val bridge = CustomBridgeInfo(customPackage)
+        return if (bridge.isAvailable()) bridge else null
     }
 
     private fun customBridgeAvailable() = customBridgeOrNull()?.isAvailable() == true
@@ -152,7 +162,18 @@ class FeedBridge(private val context: Context) {
             useApplicationContext(::FeedBridge),
         ),
     ) {
+        fun isInternalProvider(provider: String): Boolean = provider == PROVIDER_BUILTIN_NEWS ||
+            provider == PROVIDER_BRAVE ||
+            provider == PROVIDER_GOOGLE_DISCOVER
+
+        const val PROVIDER_AUTO = ""
+        const val PROVIDER_AUTO = ""
+        const val PROVIDER_BUILTIN_NEWS = "app.lawnchair.feed.NEWS"
+        const val PROVIDER_BRAVE = "app.lawnchair.feed.BRAVE"
+        const val PROVIDER_GOOGLE_DISCOVER = "app.lawnchair.feed.GOOGLE_DISCOVER"
+
         private const val TAG = "FeedBridge"
+        private const val GOOGLE_APP_PACKAGE = "com.google.android.googlequicksearchbox"
         private const val OVERLAY_ACTION = "com.android.launcher3.WINDOW_OVERLAY"
 
         private val whitelist = mutableMapOf<String, Long?>()

@@ -376,6 +376,11 @@ class PreferenceManager2 @Inject constructor(
         defaultValue = true,
     )
 
+    val smartspaceWeatherRefreshInterval = preference(
+        key = intPreferencesKey(name = "smartspace_weather_refresh_interval"),
+        defaultValue = 30,
+    )
+
     val smartspaceSizeFactor = preference(
         key = floatPreferencesKey(name = "smartspace_size_factor"),
         defaultValue = 1.0f,
@@ -739,6 +744,21 @@ class PreferenceManager2 @Inject constructor(
     val enableFeed = preference(
         key = booleanPreferencesKey(name = "enable_feed"),
         defaultValue = context.resources.getBoolean(R.bool.config_default_enable_feed),
+    )
+
+    val newsFeedSource = preference(
+        key = stringPreferencesKey(name = "news_feed_source"),
+        defaultValue = "top",
+    )
+
+    val newsFeedCustomUrl = preference(
+        key = stringPreferencesKey(name = "news_feed_custom_url"),
+        defaultValue = "",
+    )
+
+    val newsFeedOpenInBrave = preference(
+        key = booleanPreferencesKey(name = "news_feed_open_in_brave"),
+        defaultValue = true,
     )
 
     val showComponentNames = preference(

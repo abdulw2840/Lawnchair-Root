@@ -2431,6 +2431,7 @@ public class Launcher extends StatefulActivity<LauncherState>
                                 .setPageIndex(visible ? 0 : -1))
                         .build())
                 .log(visible ? LAUNCHER_SWIPELEFT : LAUNCHER_SWIPERIGHT);
+        updateDisallowBack();
     }
 
     /**
@@ -2691,7 +2692,8 @@ public class Launcher extends StatefulActivity<LauncherState>
             boolean isSplitSelectionEnabled = isSplitSelectionActive();
             boolean disableBack = getStateManager().getState() == NORMAL
                     && AbstractFloatingView.getTopOpenView(this) == null
-                    && !isSplitSelectionEnabled;
+                    && !isSplitSelectionEnabled
+                    && !mWorkspace.isOverlayShown();
             rv.setDisallowBackGesture(disableBack);
         }
     }

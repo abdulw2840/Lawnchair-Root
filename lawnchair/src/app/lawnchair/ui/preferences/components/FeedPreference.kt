@@ -1,8 +1,8 @@
 package app.lawnchair.ui.preferences.components
 
 import android.content.Context
+import android.content.pm.ApplicationInfo
 import android.graphics.drawable.Drawable
-import android.util.Log
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.runtime.Composable
@@ -12,6 +12,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.lawnchair.FeedBridge
+import app.lawnchair.feed.NewsFeedRepository
 import app.lawnchair.icons.CustomAdaptiveIconDrawable
 import app.lawnchair.preferences.getAdapter
 import app.lawnchair.preferences.preferenceManager
@@ -26,29 +27,70 @@ data class ProviderInfo(
     val icon: Drawable?,
 )
 
-fun getProviders(context: Context) = FeedBridge.getAvailableProviders(context).map {
-    ProviderInfo(
-        name = it.loadLabel(context.packageManager).toString(),
-        packageName = it.packageName,
-        icon = CustomAdaptiveIconDrawable.wrapNonNull(it.loadIcon(context.packageManager)),
-    )
+fun getProviders(context: Context): List<ProviderInfo> {
+    val unprivilegedRelease =
+        context.applicationInfo.flags and
+            (ApplicationInfo.FLAG_DEBUGGABLE or ApplicationInfo.FLAG_SYSTEM) == 0
+    return FeedBridge.getAvailableProviders(context)
+        .filter { !unprivilegedRelease || it.packageName != NewsFeedRepository.GOOGLE_APP_PACKAGE }
+        .map {
+            ProviderInfo(
+                name = it.loadLabel(context.packageManager).toString(),
+                packageName = it.packageName,
+                icon = CustomAdaptiveIconDrawable.wrapNonNull(it.loadIcon(context.packageManager)),
+            )
+        }
+        .toList()
 }
 
-fun getEntries(context: Context) = getProviders(context).map {
-    ListPreferenceEntry(
-        value = it.packageName,
-        endWidget = {
-            if (it.icon != null) {
-                Image(
-                    painter = rememberDrawablePainter(drawable = it.icon),
-                    contentDescription = null,
-                    modifier = Modifier.requiredSize(48.dp),
-                )
-            }
-        },
-        label = { it.name },
+fun getEntries(context: Context): List<ListPreferenceEntry<String>> {
+    val externalProviders = getProviders(context)
+    val autoBridge = FeedBridge.getInstance(context).resolveAnyInstalledBridge()
+    val autoBridgeLabel = autoBridge?.let { bridge ->
+        externalProviders.firstOrNull { it.packageName == bridge.packageName }?.name
+            ?: bridge.packageName
+    }
+    val builtInEntries = listOf(
+        ListPreferenceEntry(
+            value = FeedBridge.PROVIDER_AUTO,
+            label = {
+                if (autoBridgeLabel != null) {
+                    stringResource(R.string.feed_provider_auto_bridge, autoBridgeLabel)
+                } else {
+                    stringResource(R.string.feed_provider_auto_builtin)
+                }
+            },
+        ),
+        ListPreferenceEntry(
+            value = FeedBridge.PROVIDER_BUILTIN_NEWS,
+            label = { stringResource(R.string.feed_provider_builtin_news) },
+        ),
+        ListPreferenceEntry(
+            value = FeedBridge.PROVIDER_BRAVE,
+            label = { stringResource(R.string.feed_provider_brave) },
+        ),
+        ListPreferenceEntry(
+            value = FeedBridge.PROVIDER_GOOGLE_DISCOVER,
+            label = { stringResource(R.string.feed_provider_google_discover) },
+        ),
     )
-}.toList()
+    val externalEntries = externalProviders.map {
+        ListPreferenceEntry(
+            value = it.packageName,
+            endWidget = {
+                if (it.icon != null) {
+                    Image(
+                        painter = rememberDrawablePainter(drawable = it.icon),
+                        contentDescription = null,
+                        modifier = Modifier.requiredSize(48.dp),
+                    )
+                }
+            },
+            label = { it.name },
+        )
+    }
+    return builtInEntries + externalEntries
+}
 
 @Composable
 fun FeedPreference(
@@ -58,16 +100,22 @@ fun FeedPreference(
     val adapter = preferenceManager().feedProvider.getAdapter()
     val preferredPackage = adapter.state.value
     val entries = remember { getEntries(context) }
-    val resolvedPackage = remember(preferredPackage) {
-        FeedBridge.getInstance(context).resolveBridge(preferredPackage)?.packageName ?: "com.google.android.googlequicksearchbox"
+    val resolvedValue = remember(preferredPackage, entries) {
+        if (entries.any { it.value == preferredPackage }) {
+            preferredPackage
+        } else {
+            val resolvedExternal = FeedBridge.getInstance(context).resolveBridge(preferredPackage)?.packageName
+            if (resolvedExternal != null && entries.any { it.value == resolvedExternal }) {
+                resolvedExternal
+            } else {
+                FeedBridge.PROVIDER_AUTO
+            }
+        }
     }
-    Log.d("FEEDDDDD", "FeedPreference: $preferredPackage, $resolvedPackage")
-    val resolvedEntry = entries.firstOrNull {
-        it.value == resolvedPackage
-    }
+    val resolvedEntry = entries.firstOrNull { it.value == resolvedValue }
 
     ListPreference(
-        value = resolvedEntry?.value ?: "",
+        value = resolvedValue,
         onValueChange = adapter::onChange,
         entries = entries,
         label = stringResource(R.string.feed_provider),

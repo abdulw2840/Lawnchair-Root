@@ -164,7 +164,9 @@ data object DockSearchProvider : PreferenceRoute, PreferenceDeepLink {
 
 // App Drawer section routes
 @Serializable
-data class AppDrawerHiddenApps(val unlocked: Boolean = false) : PreferenceRoute, PreferenceDeepLink {
+data class AppDrawerHiddenApps(val unlocked: Boolean = false) :
+    PreferenceRoute,
+    PreferenceDeepLink {
     override val deepLink = "$URI/app-drawer-hidden-apps"
 }
 

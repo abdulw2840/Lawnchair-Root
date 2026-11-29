@@ -6,6 +6,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.lawnchair.data.wallpaper.Wallpaper
 import app.lawnchair.wallpaper.WallpaperManagerCompat
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -41,7 +42,7 @@ class WallpaperViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     private suspend fun refreshWallpapers() {
-        val topWallpapers = wallpaperManagerCompat.service.dao.getTopWallpapers()
+        val topWallpapers = wallpaperManagerCompat.service.getCleanTopWallpapers()
         wallpapers.value = topWallpapers
     }
 
@@ -56,5 +57,15 @@ class WallpaperViewModel(application: Application) : AndroidViewModel(applicatio
     suspend fun updateWallpaperRank(wallpaper: Wallpaper) {
         wallpaperManagerCompat.service.updateWallpaperRank(wallpaper)
         loadTopWallpapers()
+    }
+
+    fun clearListener() {
+        wallpaperManagerCompat.removeOnChangeListener(listener)
+        viewModelScope.cancel()
+    }
+
+    override fun onCleared() {
+        clearListener()
+        super.onCleared()
     }
 }

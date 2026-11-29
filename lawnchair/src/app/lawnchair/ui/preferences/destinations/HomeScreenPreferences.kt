@@ -20,15 +20,24 @@ import android.content.Context
 import android.hardware.Sensor
 import android.hardware.SensorManager
 import android.widget.Toast
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import app.lawnchair.FeedBridge
 import app.lawnchair.LawnchairApp
 import app.lawnchair.data.iconoverride.IconOverrideRepository
+import app.lawnchair.feed.NewsFeedRepository
+import app.lawnchair.feed.NewsSource
 import app.lawnchair.nexuslauncher.OverlayCallbackImpl
 import app.lawnchair.preferences.getAdapter
 import app.lawnchair.preferences.preferenceManager
@@ -42,6 +51,7 @@ import app.lawnchair.ui.preferences.components.NavigationActionPreference
 import app.lawnchair.ui.preferences.components.OverlayHandlerPreference
 import app.lawnchair.ui.preferences.components.controls.ClickablePreference
 import app.lawnchair.ui.preferences.components.controls.ListPreference
+import app.lawnchair.ui.preferences.components.controls.ListPreferenceEntry
 import app.lawnchair.ui.preferences.components.controls.SliderPreference
 import app.lawnchair.ui.preferences.components.controls.SwitchPreference
 import app.lawnchair.ui.preferences.components.layout.ExpandAndShrink
@@ -144,9 +154,33 @@ fun HomeScreenPreferences(
                 },
             )
         }
-        val feedAvailable = OverlayCallbackImpl.minusOneAvailable(LocalContext.current)
+        val feedAvailable = OverlayCallbackImpl.minusOneAvailable(context)
         val enableFeedAdapter = prefs2.enableFeed.getAdapter()
-        PreferenceGroup(heading = stringResource(id = R.string.minus_one)) {
+        val feedProvider by prefs.feedProvider.getAdapter().state
+        val hasExternalBridge = remember(context) {
+            FeedBridge.getInstance(context).hasWorkingExternalBridge()
+        }
+        val usingBuiltinNews = feedProvider == FeedBridge.PROVIDER_BUILTIN_NEWS ||
+            (feedProvider == FeedBridge.PROVIDER_AUTO && !hasExternalBridge)
+        val braveInstalled = remember(context) {
+            NewsFeedRepository.isPackageInstalled(context, NewsFeedRepository.BRAVE_PACKAGE)
+        }
+        val newsSourceAdapter = prefs2.newsFeedSource.getAdapter()
+        val customUrlAdapter = prefs2.newsFeedCustomUrl.getAdapter()
+        var showCustomFeedDialog by remember { mutableStateOf(false) }
+
+        PreferenceGroup(
+            heading = stringResource(id = R.string.minus_one),
+            description = if (
+                enableFeedAdapter.state.value &&
+                !hasExternalBridge &&
+                feedProvider == FeedBridge.PROVIDER_AUTO
+            ) {
+                stringResource(id = R.string.feed_no_external_bridge_hint)
+            } else {
+                null
+            },
+        ) {
             SwitchPreference(
                 adapter = enableFeedAdapter,
                 label = stringResource(id = R.string.minus_one_enable),
@@ -156,6 +190,77 @@ fun HomeScreenPreferences(
             ExpandAndShrink(visible = feedAvailable && enableFeedAdapter.state.value) {
                 FeedPreference()
             }
+            ExpandAndShrink(visible = feedAvailable && enableFeedAdapter.state.value && usingBuiltinNews) {
+                val sourceEntries = remember {
+                    NewsSource.entries.map { src ->
+                        ListPreferenceEntry(src.id) { stringResource(id = src.labelRes) }
+                    }
+                }
+                ListPreference(
+                    adapter = newsSourceAdapter,
+                    entries = sourceEntries,
+                    label = stringResource(id = R.string.feed_source_label),
+                )
+            }
+            ExpandAndShrink(
+                visible = feedAvailable &&
+                    enableFeedAdapter.state.value &&
+                    usingBuiltinNews &&
+                    newsSourceAdapter.state.value == NewsSource.CUSTOM.id,
+            ) {
+                ClickablePreference(
+                    label = stringResource(id = R.string.feed_custom_url_label),
+                    subtitle = customUrlAdapter.state.value.ifBlank {
+                        stringResource(id = R.string.feed_custom_url_hint)
+                    },
+                    onClick = { showCustomFeedDialog = true },
+                )
+            }
+            ExpandAndShrink(
+                visible = feedAvailable &&
+                    enableFeedAdapter.state.value &&
+                    usingBuiltinNews &&
+                    braveInstalled,
+            ) {
+                SwitchPreference(
+                    adapter = prefs2.newsFeedOpenInBrave.getAdapter(),
+                    label = stringResource(id = R.string.feed_open_in_brave),
+                    description = stringResource(id = R.string.feed_open_in_brave_desc),
+                )
+            }
+        }
+
+        if (showCustomFeedDialog) {
+            var draftUrl by remember(customUrlAdapter.state.value) {
+                mutableStateOf(customUrlAdapter.state.value)
+            }
+            AlertDialog(
+                onDismissRequest = { showCustomFeedDialog = false },
+                title = { Text(stringResource(id = R.string.feed_custom_url_label)) },
+                text = {
+                    OutlinedTextField(
+                        value = draftUrl,
+                        onValueChange = { draftUrl = it },
+                        label = { Text(stringResource(id = R.string.feed_custom_url_hint)) },
+                        singleLine = true,
+                    )
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            customUrlAdapter.onChange(draftUrl.trim())
+                            showCustomFeedDialog = false
+                        },
+                    ) {
+                        Text(stringResource(id = android.R.string.ok))
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showCustomFeedDialog = false }) {
+                        Text(stringResource(id = android.R.string.cancel))
+                    }
+                },
+            )
         }
         PreferenceGroup(heading = stringResource(R.string.style)) {
             HomeScreenTextColorPreference()

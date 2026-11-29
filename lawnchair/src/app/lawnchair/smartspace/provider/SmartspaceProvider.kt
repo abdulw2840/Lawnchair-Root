@@ -88,7 +88,7 @@ class SmartspaceProvider @Inject constructor(
     }
 
     override fun close() {
-        TODO("Not yet implemented")
+        // Provider lifetimes follow singleton app lifecycle
     }
 
     companion object {

@@ -123,10 +123,9 @@ class BcSmartspaceCard @JvmOverloads constructor(
         requestLayout()
     }
 
-    private fun scaledIconSizePx(): Int =
-        (resources.getDimensionPixelSize(R.dimen.enhanced_smartspace_icon_size) * sizeFactor)
-            .roundToInt()
-            .coerceAtLeast(1)
+    private fun scaledIconSizePx(): Int = (resources.getDimensionPixelSize(R.dimen.enhanced_smartspace_icon_size) * sizeFactor)
+        .roundToInt()
+        .coerceAtLeast(1)
 
     fun setSmartspaceTarget(target: SmartspaceTarget, multipleCards: Boolean) {
         this.target = target

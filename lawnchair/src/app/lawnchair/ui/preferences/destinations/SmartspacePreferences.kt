@@ -197,6 +197,16 @@ private fun SmartspaceWeatherPreferences(
     val weatherProvider = remember(smartspaceProvider) {
         smartspaceProvider.dataSources.filterIsInstance<WeatherProvider>().firstOrNull()
     }
+    val refreshIntervalEntries = remember {
+        listOf(
+            ListPreferenceEntry(15) { stringResource(id = R.string.refresh_interval_15m) },
+            ListPreferenceEntry(30) { stringResource(id = R.string.refresh_interval_30m) },
+            ListPreferenceEntry(60) { stringResource(id = R.string.refresh_interval_1h) },
+            ListPreferenceEntry(120) { stringResource(id = R.string.refresh_interval_2h) },
+            ListPreferenceEntry(360) { stringResource(id = R.string.refresh_interval_6h) },
+            ListPreferenceEntry(0) { stringResource(id = R.string.refresh_interval_manual) },
+        )
+    }
 
     ExpandAndShrink(visible = weatherEnabled) {
         PreferenceGroup(
@@ -207,6 +217,11 @@ private fun SmartspaceWeatherPreferences(
                 label = stringResource(id = R.string.smartspace_weather_city_label),
                 subtitle = city.ifBlank { stringResource(id = R.string.smartspace_weather_tap_to_set) },
                 onClick = { showCityDialog = true },
+            )
+            ListPreference(
+                adapter = prefs2.smartspaceWeatherRefreshInterval.getAdapter(),
+                entries = refreshIntervalEntries,
+                label = stringResource(id = R.string.smartspace_weather_refresh_interval),
             )
             if (city.isNotBlank()) {
                 ClickablePreference(

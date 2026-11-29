@@ -2,10 +2,12 @@ package app.lawnchair.nexuslauncher
 
 import android.app.Activity
 import android.content.Context
-import android.content.pm.ApplicationInfo
 import android.os.Bundle
 import app.lawnchair.FeedBridge
 import app.lawnchair.LawnchairLauncher
+import app.lawnchair.feed.InAppFeedMode
+import app.lawnchair.feed.InAppFeedOverlay
+import app.lawnchair.preferences.PreferenceManager
 import app.lawnchair.preferences2.PreferenceManager2
 import app.lawnchair.preferences2.firstCached
 import com.android.launcher3.Launcher
@@ -21,7 +23,8 @@ import com.google.android.libraries.launcherclient.StaticInteger
 
 /**
  * Implements [LauncherOverlay] and passes all the corresponding events to [LauncherClient],
- * see [LauncherClientService.setClient].
+ * see [LauncherClientService.setClient], or falls back to [InAppFeedOverlay] for built-in news
+ * and quick-launch providers.
  *
  * Implements [LauncherClientCallbacks] and sends all the corresponding callbacks to [Launcher].
  */
@@ -31,6 +34,10 @@ class OverlayCallbackImpl(private val mLauncher: LawnchairLauncher) :
     LauncherOverlayManager,
     ISerializableScrollCallback {
     private val mClient: LauncherClient
+    private val mInAppOverlay = InAppFeedOverlay(mLauncher)
+    private var mUsingInAppOverlay = false
+    private var mEnableFeed: Boolean
+    private var mAttachedToWindow = false
     private var mFlagsChanged = false
     private var mLauncherOverlayCallbacks: LauncherOverlayCallbacks? = null
     private var mWasOverlayAttached = false
@@ -38,68 +45,146 @@ class OverlayCallbackImpl(private val mLauncher: LawnchairLauncher) :
 
     init {
         val prefs = PreferenceManager2.getInstance(mLauncher)
-        val enableFeed = prefs.enableFeed.firstCached()
+        mEnableFeed = prefs.enableFeed.firstCached()
         mClient = LauncherClient(
             mLauncher,
             this,
-            StaticInteger((if (enableFeed) 1 else 0) or 2 or 4 or 8),
+            StaticInteger((if (mEnableFeed) 1 else 0) or 2 or 4 or 8),
         )
     }
 
+    private fun resolveInAppMode(): InAppFeedMode? {
+        val provider = PreferenceManager.getInstance(mLauncher).feedProvider.get()
+        return when (provider) {
+            FeedBridge.PROVIDER_BUILTIN_NEWS -> InAppFeedMode.NEWS_READER
+
+            FeedBridge.PROVIDER_BRAVE -> InAppFeedMode.QUICK_BRAVE
+
+            FeedBridge.PROVIDER_GOOGLE_DISCOVER -> InAppFeedMode.QUICK_GOOGLE
+
+            else -> {
+                val bridge = FeedBridge.getInstance(mLauncher)
+                if (bridge.resolveBridge(provider) != null) {
+                    null
+                } else {
+                    InAppFeedMode.NEWS_READER
+                }
+            }
+        }
+    }
+
+    private fun syncOverlayMode(enable: Boolean) {
+        mEnableFeed = enable
+        if (!enable) {
+            mUsingInAppOverlay = false
+            mInAppOverlay.detach()
+            mClient.setEnableFeed(false)
+            mWasOverlayAttached = false
+            mLauncher.setLauncherOverlay(null)
+            return
+        }
+        val inAppMode = resolveInAppMode()
+        if (inAppMode != null) {
+            mUsingInAppOverlay = true
+            mClient.setEnableFeed(false)
+            mWasOverlayAttached = false
+            mInAppOverlay.setMode(inAppMode)
+            if (mAttachedToWindow) {
+                mInAppOverlay.attach()
+            }
+            mLauncher.setLauncherOverlay(mInAppOverlay)
+        } else {
+            mUsingInAppOverlay = false
+            mInAppOverlay.detach()
+            mClient.setEnableFeed(true)
+            mClient.reconnect()
+        }
+    }
+
     fun reconnect() {
-        mClient.reconnect()
+        syncOverlayMode(mEnableFeed)
     }
 
     fun setEnableFeed(enable: Boolean) {
-        mClient.setEnableFeed(enable)
-        reconnect()
+        syncOverlayMode(enable)
     }
 
+    fun canHandleBack(): Boolean = mUsingInAppOverlay && mInAppOverlay.isVisible
+
+    fun handleBackPressed(): Boolean = mUsingInAppOverlay && mInAppOverlay.handleBackPressed()
+
     override fun onDeviceProvideChanged() {
-        mClient.redraw()
+        if (!mUsingInAppOverlay) {
+            mClient.redraw()
+        }
     }
 
     override fun onAttachedToWindow() {
+        mAttachedToWindow = true
         mClient.onAttachedToWindow()
+        syncOverlayMode(mEnableFeed)
     }
 
     override fun onDetachedFromWindow() {
+        mAttachedToWindow = false
+        mInAppOverlay.detach()
         mClient.onDetachedFromWindow()
     }
 
     override fun openOverlay() {
-        mClient.showOverlay(true)
+        if (mUsingInAppOverlay) {
+            mInAppOverlay.openOverlay(true)
+        } else {
+            mClient.showOverlay(true)
+        }
     }
 
     override fun hideOverlay(animate: Boolean) {
-        mClient.hideOverlay(animate)
+        if (mUsingInAppOverlay) {
+            mInAppOverlay.hideOverlay(animate)
+        } else {
+            mClient.hideOverlay(animate)
+        }
     }
 
     override fun hideOverlay(duration: Int) {
-        mClient.hideOverlay(duration)
+        if (mUsingInAppOverlay) {
+            mInAppOverlay.hideOverlay(duration)
+        } else {
+            mClient.hideOverlay(duration)
+        }
     }
 
     fun onActivityCreated(activity: Activity, bundle: Bundle?) = Unit
 
     override fun onActivityStarted() {
-        mClient.onStart()
+        if (!mUsingInAppOverlay) {
+            mClient.onStart()
+        }
     }
 
     override fun onActivityResumed() {
-        mClient.onResume()
+        if (!mUsingInAppOverlay) {
+            mClient.onResume()
+        }
     }
 
     override fun onActivityPaused() {
-        mClient.onPause()
+        if (!mUsingInAppOverlay) {
+            mClient.onPause()
+        }
     }
 
     override fun onActivityStopped() {
-        mClient.onStop()
+        if (!mUsingInAppOverlay) {
+            mClient.onStop()
+        }
     }
 
     fun onActivitySaveInstanceState(activity: Activity, bundle: Bundle) = Unit
 
     override fun onActivityDestroyed() {
+        mInAppOverlay.detach()
         mClient.onDestroy()
     }
 
@@ -112,6 +197,7 @@ class OverlayCallbackImpl(private val mLauncher: LawnchairLauncher) :
     }
 
     override fun onServiceStateChanged(overlayAttached: Boolean) {
+        if (mUsingInAppOverlay) return
         if (overlayAttached != mWasOverlayAttached) {
             mWasOverlayAttached = overlayAttached
             mLauncher.setLauncherOverlay(if (overlayAttached) this else null)
@@ -119,19 +205,32 @@ class OverlayCallbackImpl(private val mLauncher: LawnchairLauncher) :
     }
 
     override fun onScrollInteractionBegin() {
-        mClient.startScroll()
+        if (mUsingInAppOverlay) {
+            mInAppOverlay.onScrollInteractionBegin()
+        } else {
+            mClient.startScroll()
+        }
     }
 
     override fun onScrollInteractionEnd() {
-        mClient.endScroll()
+        if (mUsingInAppOverlay) {
+            mInAppOverlay.onScrollInteractionEnd()
+        } else {
+            mClient.endScroll()
+        }
     }
 
     override fun onScrollChange(progress: Float, rtl: Boolean) {
-        mClient.setScroll(progress)
+        if (mUsingInAppOverlay) {
+            mInAppOverlay.onScrollChange(progress, rtl)
+        } else {
+            mClient.setScroll(progress)
+        }
     }
 
     override fun setOverlayCallbacks(callbacks: LauncherOverlayCallbacks?) {
         mLauncherOverlayCallbacks = callbacks
+        mInAppOverlay.setOverlayCallbacks(callbacks)
     }
 
     override fun setPersistentFlags(flags: Int) {
@@ -146,10 +245,6 @@ class OverlayCallbackImpl(private val mLauncher: LawnchairLauncher) :
     companion object {
         private const val PREF_PERSIST_FLAGS = "pref_persistent_flags"
 
-        fun minusOneAvailable(context: Context): Boolean {
-            return FeedBridge.useBridge(context) ||
-                context.applicationInfo.flags and
-                (ApplicationInfo.FLAG_DEBUGGABLE or ApplicationInfo.FLAG_SYSTEM) != 0
-        }
+        fun minusOneAvailable(context: Context): Boolean = true
     }
 }

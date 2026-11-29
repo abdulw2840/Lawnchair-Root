@@ -40,3 +40,9 @@
 # This shouldn't concern us much
 -dontwarn androidx.window.extensions.**
 -dontwarn androidx.window.sidecar.**
+
+# Preserve Google Feed / AIDL overlay IPC interfaces and bridges in release builds
+-keep class com.google.android.libraries.launcherclient.** { *; }
+-keep interface com.google.android.libraries.launcherclient.** { *; }
+-keep class amirz.aidlbridge.** { *; }
+-keep interface amirz.aidlbridge.** { *; }

@@ -67,7 +67,7 @@ class WallpaperCarouselView @JvmOverloads constructor(
     private fun displayWallpapers(wallpapers: List<Wallpaper>) {
         removeAllViews()
         val totalWidth = calculateTotalWidth()
-        val firstItemWidth = totalWidth * 0.4
+        val firstItemWidth = if (wallpapers.size <= 1) totalWidth.toDouble() else totalWidth * 0.4
         val itemWidth = calculateItemWidth(totalWidth, wallpapers.size, firstItemWidth)
         val margin = (totalWidth * 0.03).toInt()
 
@@ -85,6 +85,7 @@ class WallpaperCarouselView @JvmOverloads constructor(
     }
 
     private fun calculateItemWidth(totalWidth: Int, itemCount: Int, firstItemWidth: Double): Double {
+        if (itemCount <= 1) return totalWidth.toDouble()
         val remainingWidth = totalWidth - firstItemWidth
         val marginBetweenItems = totalWidth * 0.03
         return (remainingWidth - (marginBetweenItems * (itemCount - 1))) / (itemCount - 1)
@@ -134,8 +135,13 @@ class WallpaperCarouselView @JvmOverloads constructor(
      */
     private fun decodeSampledWallpaper(path: String, reqWidth: Int, reqHeight: Int): Bitmap? {
         val file = File(path).takeIf { it.exists() } ?: return null
-        if (reqWidth <= 0) return BitmapFactory.decodeFile(file.path)
-        return decodeSampledBitmapFromFile(file.path, reqWidth, reqHeight)
+        val targetWidth = if (reqWidth > 0) reqWidth else 512
+        val targetHeight = if (reqHeight > 0) reqHeight else 512
+        return try {
+            decodeSampledBitmapFromFile(file.path, targetWidth, targetHeight)
+        } catch (_: OutOfMemoryError) {
+            null
+        }
     }
 
     private fun addImageView(cardView: CardView, bitmap: Bitmap?, isCurrent: Boolean) {
@@ -154,7 +160,7 @@ class WallpaperCarouselView @JvmOverloads constructor(
     }
 
     private fun setWallpaper(wallpaper: Wallpaper) {
-        val currentCardView = getChildAt(currentItemIndex) as CardView
+        val currentCardView = getChildAt(currentItemIndex) as? CardView ?: return
         val spinner = createLoadingSpinner()
 
         currentCardView.removeView(iconFrame)
@@ -162,19 +168,30 @@ class WallpaperCarouselView @JvmOverloads constructor(
 
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                WallpaperManager.getInstance(context).setBitmap(
-                    BitmapFactory.decodeFile(wallpaper.imagePath),
-                    null,
-                    true,
-                    WallpaperManager.FLAG_SYSTEM,
-                )
-                viewModel.updateWallpaperRank(wallpaper)
+                val bitmap = BitmapFactory.decodeFile(wallpaper.imagePath)
+                if (bitmap != null) {
+                    try {
+                        WallpaperManager.getInstance(context).setBitmap(
+                            bitmap,
+                            null,
+                            true,
+                            WallpaperManager.FLAG_SYSTEM,
+                        )
+                    } finally {
+                        bitmap.recycle()
+                    }
+                    viewModel.updateWallpaperRank(wallpaper)
+                }
             } catch (e: Exception) {
                 Log.e("WallpaperCarouselView", "Failed to set wallpaper: ${e.message}")
+            } catch (e: OutOfMemoryError) {
+                Log.e("WallpaperCarouselView", "Out of memory setting wallpaper", e)
             } finally {
                 withContext(Dispatchers.Main) {
-                    currentCardView.removeView(spinner)
-                    addIconFrameToCenter(currentCardView)
+                    if (currentCardView.isAttachedToWindow) {
+                        currentCardView.removeView(spinner)
+                        addIconFrameToCenter(currentCardView)
+                    }
                 }
             }
         }
@@ -187,9 +204,10 @@ class WallpaperCarouselView @JvmOverloads constructor(
         }
     }
 
-    private fun addIconFrameToCenter(cardView: CardView? = getChildAt(currentItemIndex) as CardView) {
+    private fun addIconFrameToCenter(cardView: CardView? = getChildAt(currentItemIndex) as? CardView) {
+        if (cardView == null) return
         (iconFrame.parent as? ViewGroup)?.removeView(iconFrame)
-        cardView?.addView(
+        cardView.addView(
             iconFrame,
             FrameLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply {
                 gravity = Gravity.CENTER
@@ -199,6 +217,7 @@ class WallpaperCarouselView @JvmOverloads constructor(
 
     override fun onDetachedFromWindow() {
         super.onDetachedFromWindow()
+        viewModel.clearListener()
         viewScope.cancel()
     }
 

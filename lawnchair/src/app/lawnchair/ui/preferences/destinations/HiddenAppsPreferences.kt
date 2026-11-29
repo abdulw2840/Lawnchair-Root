@@ -43,8 +43,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -70,7 +72,11 @@ import app.lawnchair.util.appsState
 import com.android.launcher3.R
 import com.android.launcher3.util.MSDLPlayerWrapper
 import com.google.android.msdl.data.model.MSDLToken
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 private data class ResolvedRootPackage(
     val packageName: String,
@@ -332,12 +338,16 @@ private fun RootAppManagementScreen(
     val msdl = MSDLPlayerWrapper.INSTANCE.get(context)
     val scope = rememberCoroutineScope()
     val rootManager = remember { RootHelperManager.INSTANCE.get(context) }
+    val toggleMutex = remember { Mutex() }
+    val latestActivePackages by rememberUpdatedState(activePackages)
 
     val apps by appsState()
-    val resolvedActive = remember(activePackages) {
-        activePackages
-            .map { resolvePackageInfo(context, it) }
-            .sortedBy { it.label.lowercase() }
+    val resolvedActive by produceState(initialValue = emptyList(), activePackages) {
+        value = withContext(Dispatchers.IO) {
+            activePackages
+                .map { resolvePackageInfo(context, it) }
+                .sortedBy { it.label.lowercase() }
+        }
     }
     val installedAvailable = remember(apps, activePackages) {
         apps.filter {
@@ -350,21 +360,22 @@ private fun RootAppManagementScreen(
         val perform = {
             msdl.playToken(MSDLToken.TAP_MEDIUM_EMPHASIS)
             scope.launch {
-                val previous = activePackages
-                if (!enableAction) {
-                    // Remove from tracked set before unhiding so RootHiddenPackageReceiver won't re-hide it
-                    onUpdatePackages(previous - pkg)
-                }
-                val ok = onExecuteRoot(rootManager, pkg, enableAction)
-                if (ok) {
-                    if (enableAction) {
-                        onUpdatePackages(previous + pkg)
-                    }
-                } else {
+                toggleMutex.withLock {
                     if (!enableAction) {
-                        onUpdatePackages(previous)
+                        // Remove from tracked set before unhiding so RootHiddenPackageReceiver won't re-hide it
+                        onUpdatePackages(latestActivePackages - pkg)
                     }
-                    Toast.makeText(context, context.getString(failureToastRes), Toast.LENGTH_SHORT).show()
+                    val ok = onExecuteRoot(rootManager, pkg, enableAction)
+                    if (ok) {
+                        if (enableAction) {
+                            onUpdatePackages(latestActivePackages + pkg)
+                        }
+                    } else {
+                        if (!enableAction) {
+                            onUpdatePackages(latestActivePackages + pkg)
+                        }
+                        Toast.makeText(context, context.getString(failureToastRes), Toast.LENGTH_SHORT).show()
+                    }
                 }
             }
             Unit

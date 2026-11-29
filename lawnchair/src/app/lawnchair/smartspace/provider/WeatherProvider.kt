@@ -38,6 +38,7 @@ class WeatherProvider(context: Context) :
 
     private val prefs2 = PreferenceManager2.getInstance(context)
     private val refreshTrigger = MutableStateFlow(0)
+    private var lastFetchedTrigger = 0
 
     fun refreshNow() {
         refreshTrigger.value++
@@ -46,9 +47,10 @@ class WeatherProvider(context: Context) :
     @OptIn(ExperimentalCoroutinesApi::class)
     override val internalTargets: Flow<List<SmartspaceTarget>> = combine(
         prefs2.smartspaceWeatherCity.get().distinctUntilChanged(),
+        prefs2.smartspaceWeatherRefreshInterval.get().distinctUntilChanged(),
         refreshTrigger,
-    ) { city, _ -> city.trim() }
-        .flatMapLatest { city ->
+    ) { city, intervalMinutes, trigger -> Triple(city.trim(), intervalMinutes, trigger) }
+        .flatMapLatest { (city, intervalMinutes, trigger) ->
             flow {
                 if (city.isEmpty()) {
                     val localHour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
@@ -66,7 +68,12 @@ class WeatherProvider(context: Context) :
                     emit(listOf(buildTarget("$cachedTemp • $cachedDesc", cachedCode, cachedIsDay)))
                 }
 
+                if (intervalMinutes <= 0 && trigger == lastFetchedTrigger && cachedTemp.isNotEmpty()) {
+                    return@flow
+                }
+
                 while (true) {
+                    lastFetchedTrigger = trigger
                     val result = fetchWeather(city)
                     if (result != null) {
                         prefs2.smartspaceWeatherTemp.set(result.tempText)
@@ -77,7 +84,11 @@ class WeatherProvider(context: Context) :
                     } else if (cachedTemp.isEmpty()) {
                         emit(listOf(buildTarget(city, 0, cachedIsDay)))
                     }
-                    delay(REFRESH_INTERVAL_MS)
+                    val currentIntervalMinutes = prefs2.smartspaceWeatherRefreshInterval.firstCached()
+                    if (currentIntervalMinutes <= 0) {
+                        break
+                    }
+                    delay(currentIntervalMinutes * 60_000L)
                 }
             }
         }
@@ -149,7 +160,7 @@ class WeatherProvider(context: Context) :
             val isDay = current.optInt("is_day", 1) == 1
 
             WeatherResult(
-                tempText = "${temp}°C",
+                tempText = "$temp°C",
                 descText = "$resolvedName • ${wmoToLabel(code)}",
                 code = code,
                 isDay = isDay,
@@ -194,7 +205,4 @@ class WeatherProvider(context: Context) :
         else -> if (isDay) R.drawable.ic_weather_sun else R.drawable.ic_weather_moon
     }
 
-    companion object {
-        private const val REFRESH_INTERVAL_MS = 30 * 60 * 1000L
-    }
 }

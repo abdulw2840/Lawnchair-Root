@@ -22,12 +22,14 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.RectF
 import android.graphics.drawable.Drawable
+import android.os.Build
 import android.os.Bundle
 import android.util.Pair
 import android.view.Display
 import android.view.View
 import android.view.ViewTreeObserver
 import android.window.SplashScreen
+import androidx.annotation.RequiresApi
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
@@ -52,6 +54,7 @@ import app.lawnchair.util.getThemedIconPacksInstalled
 import app.lawnchair.util.isDefaultLauncher
 import app.lawnchair.util.unsafeLazy
 import app.lawnchair.views.LawnchairFloatingSurfaceView
+import app.lawnchair.wallpaper.WallpaperManagerCompat
 import com.android.launcher3.AbstractFloatingView
 import com.android.launcher3.BaseActivity
 import com.android.launcher3.BubbleTextView
@@ -75,6 +78,7 @@ import com.android.launcher3.uioverrides.states.AllAppsState
 import com.android.launcher3.uioverrides.states.BackgroundAppState
 import com.android.launcher3.uioverrides.states.OverviewState
 import com.android.launcher3.util.ActivityOptionsWrapper
+import com.android.launcher3.util.BackPressHandler
 import com.android.launcher3.util.Executors
 import com.android.launcher3.util.RunnableList
 import com.android.launcher3.util.SystemUiController.UI_STATE_BASE_WINDOW
@@ -165,6 +169,9 @@ class LawnchairLauncher : QuickstepLauncher() {
 
         prefs.launcherTheme.subscribeChanges(this, ::updateTheme)
         prefs.feedProvider.subscribeChanges(this, defaultOverlay::reconnect)
+        if (Utilities.ATLEAST_U) {
+            registerOverlayBackHandler()
+        }
         preferenceManager2.enableFeed.get().distinctUntilChanged().onEach { enable ->
             defaultOverlay.setEnableFeed(enable)
         }.launchIn(scope = lifecycleScope)
@@ -300,6 +307,9 @@ class LawnchairLauncher : QuickstepLauncher() {
     }
 
     override fun onStateBack() {
+        if (defaultOverlay.handleBackPressed()) {
+            return
+        }
         val searchInput = mAppsView?.searchUiManager?.editText
         val isSearching = mAppsView?.isSearching == true || searchInput?.hasFocus() == true
         if (isSearching) {
@@ -377,6 +387,10 @@ class LawnchairLauncher : QuickstepLauncher() {
         if (activityContext == null) return null
 
         val isEmpty = WallpaperService.INSTANCE.get(this).getTopWallpapers().isEmpty()
+        if (isEmpty) {
+            // Populate Room off the main thread if wallpaper access just became available.
+            WallpaperManagerCompat.INSTANCE.get(this).ensureWallpaperSaved()
+        }
         val layout = if (isEmpty) R.layout.longpress_options_menu else R.layout.wallpaper_options_popup
 
         val popup = activityContext.layoutInflater.inflate(layout, activityContext.dragLayer, false) as OptionsPopupView<T>
@@ -473,6 +487,9 @@ class LawnchairLauncher : QuickstepLauncher() {
 
     override fun onResume() {
         super.onResume()
+        // Seed the current static wallpaper if permission was granted after startup,
+        // or if the user switched back from a live wallpaper.
+        WallpaperManagerCompat.INSTANCE.get(this).ensureWallpaperSaved()
         val isDefault = isDefaultLauncher()
         if (lastDefaultLauncherState != null && lastDefaultLauncherState != isDefault) {
             model.forceReload()
@@ -560,6 +577,19 @@ class LawnchairLauncher : QuickstepLauncher() {
         ) {
             LauncherAppState.getInstance(this).model.reloadIfActive()
         }
+    }
+
+    @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    private fun registerOverlayBackHandler() {
+        addBackAnimationCallback(
+            object : BackPressHandler {
+                override fun canHandleBack(): Boolean = defaultOverlay.canHandleBack()
+
+                override fun onBackInvoked() {
+                    defaultOverlay.handleBackPressed()
+                }
+            },
+        )
     }
 
     companion object {
