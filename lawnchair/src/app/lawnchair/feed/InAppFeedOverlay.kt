@@ -560,7 +560,7 @@ private fun InAppFeedOverlayContent(
         }
     }
 
-    val triggerRefresh = {
+    val triggerRefresh: () -> Unit = {
         forceRefreshPending = true
         refreshNonce++
     }
