@@ -11,7 +11,15 @@ import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.view.animation.DecelerateInterpolator
 import android.widget.FrameLayout
-import androidx.compose.animation.AnimatedVisibility
+import android.widget.Toast
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,6 +27,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -28,28 +37,30 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.Newspaper
 import androidx.compose.material.icons.rounded.OpenInBrowser
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -62,8 +73,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -72,10 +90,15 @@ import androidx.compose.ui.unit.dp
 import app.lawnchair.LawnchairLauncher
 import app.lawnchair.preferences2.PreferenceManager2
 import app.lawnchair.preferences2.asState
+import app.lawnchair.ui.placeholder.PlaceholderHighlight
+import app.lawnchair.ui.placeholder.fade
+import app.lawnchair.ui.placeholder.placeholder
 import app.lawnchair.ui.preferences.PreferenceActivity
 import app.lawnchair.ui.preferences.navigation.HomeScreen
 import app.lawnchair.ui.theme.LawnchairTheme
 import app.lawnchair.util.ProvideLifecycleState
+import coil.compose.SubcomposeAsyncImage
+import coil.request.ImageRequest
 import com.android.launcher3.R
 import com.android.launcher3.Utilities
 import com.android.systemui.plugins.shared.LauncherOverlayManager.LauncherOverlay
@@ -98,6 +121,7 @@ class InAppFeedOverlay(
     private var attached = false
     private var progressState by mutableFloatStateOf(0f)
     private var modeState by mutableStateOf(InAppFeedMode.NEWS_READER)
+    private var categoryBarBounds: Rect = Rect.Zero
     private var animator: ValueAnimator? = null
     private var lastFlingVelocity = 0f
     private var isDragging = false
@@ -268,6 +292,9 @@ class InAppFeedOverlay(
                                 launcher = launcher,
                                 mode = modeState,
                                 progress = progressState,
+                                onCategoryBarBoundsChanged = { bounds ->
+                                    categoryBarBounds = bounds
+                                },
                                 onClose = { hideOverlay(animate = true) },
                                 onOpenSettings = {
                                     hideOverlay(animate = false)
@@ -356,6 +383,7 @@ class InAppFeedOverlay(
         private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
         private var downX = 0f
         private var downY = 0f
+        private var startedInCategoryBar = false
         private var draggingClose = false
         private var velocityTracker: VelocityTracker? = null
 
@@ -379,12 +407,16 @@ class InAppFeedOverlay(
                 MotionEvent.ACTION_DOWN -> {
                     downX = ev.rawX
                     downY = ev.rawY
+                    startedInCategoryBar = categoryBarBounds.contains(
+                        androidx.compose.ui.geometry.Offset(ev.x, ev.y),
+                    )
                     draggingClose = false
                     velocityTracker?.recycle()
                     velocityTracker = VelocityTracker.obtain().apply { addMovement(ev) }
                 }
 
                 MotionEvent.ACTION_MOVE -> {
+                    if (startedInCategoryBar) return false
                     velocityTracker?.addMovement(ev)
                     val dx = ev.rawX - downX
                     val dy = ev.rawY - downY
@@ -397,6 +429,7 @@ class InAppFeedOverlay(
                 }
 
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    startedInCategoryBar = false
                     draggingClose = false
                     velocityTracker?.recycle()
                     velocityTracker = null
@@ -448,11 +481,16 @@ class InAppFeedOverlay(
     }
 }
 
+private val BraveAccentStart = Color(0xFFFF4D00)
+private val BraveAccentEnd = Color(0xFFFF8800)
+
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun InAppFeedOverlayContent(
     launcher: LawnchairLauncher,
     mode: InAppFeedMode,
     progress: Float,
+    onCategoryBarBoundsChanged: (Rect) -> Unit,
     onClose: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
@@ -473,32 +511,23 @@ private fun InAppFeedOverlayContent(
         NewsFeedRepository.isPackageInstalled(launcher, NewsFeedRepository.BRAVE_PACKAGE)
     }
 
-    val source = remember(sourceId) { NewsSource.fromId(sourceId) }
-    val feedUrl = remember(sourceId, customUrl) {
-        NewsFeedRepository.resolveFeedUrl(sourceId, customUrl)
-    }
-
     var articles by remember { mutableStateOf<List<NewsArticle>>(emptyList()) }
     var isLoading by remember { mutableStateOf(false) }
     var hasError by remember { mutableStateOf(false) }
     var refreshNonce by remember { mutableIntStateOf(0) }
-    var showSourceMenu by remember { mutableStateOf(false) }
+    var forceRefreshPending by remember { mutableStateOf(false) }
 
     val activeVisible = progress > 0.05f
-    LaunchedEffect(activeVisible, feedUrl, refreshNonce) {
-        if (!activeVisible || feedUrl.isEmpty()) {
-            if (activeVisible && feedUrl.isEmpty()) {
-                articles = emptyList()
-                hasError = true
-                isLoading = false
-            }
-            return@LaunchedEffect
-        }
+    LaunchedEffect(activeVisible, sourceId, customUrl, refreshNonce) {
+        if (!activeVisible) return@LaunchedEffect
+        val force = forceRefreshPending
+        forceRefreshPending = false
         isLoading = true
         hasError = false
         val result = NewsFeedRepository.loadArticles(
-            feedUrl = feedUrl,
-            forceRefresh = refreshNonce > 0,
+            sourceId = sourceId,
+            customUrl = customUrl,
+            forceRefresh = force,
         )
         result
             .onSuccess { list ->
@@ -508,13 +537,36 @@ private fun InAppFeedOverlayContent(
             .onFailure {
                 if (articles.isEmpty()) {
                     hasError = true
+                } else {
+                    Toast.makeText(
+                        launcher,
+                        R.string.feed_empty_or_error,
+                        Toast.LENGTH_SHORT,
+                    ).show()
                 }
             }
         isLoading = false
     }
 
+    val articleUrlsKey = remember(articles) { articles.joinToString("|") { it.url } }
+    LaunchedEffect(activeVisible, articleUrlsKey) {
+        if (!activeVisible || articles.isEmpty()) return@LaunchedEffect
+        val hydrated = NewsFeedRepository.hydrateMissingThumbnails(articles)
+        if (hydrated.isNotEmpty()) {
+            articles = articles.map { item ->
+                val img = hydrated[item.url]
+                if (img != null && item.imageUrl == null) item.copy(imageUrl = img) else item
+            }
+        }
+    }
+
+    val triggerRefresh = {
+        forceRefreshPending = true
+        refreshNonce++
+    }
+
     Surface(
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.93f),
         contentColor = MaterialTheme.colorScheme.onSurface,
         modifier = Modifier.fillMaxSize(),
     ) {
@@ -524,150 +576,140 @@ private fun InAppFeedOverlayContent(
                 .statusBarsPadding()
                 .navigationBarsPadding(),
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
+            BraveFeedHeader(
+                isLoading = isLoading,
+                braveInstalled = braveInstalled,
+                onOpenBrave = {
+                    NewsFeedRepository.openApp(
+                        launcher,
+                        NewsFeedRepository.BRAVE_PACKAGE,
+                        "Brave",
+                    )
+                },
+                onRefresh = triggerRefresh,
+                onOpenSettings = onOpenSettings,
+                onClose = onClose,
+            )
+
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                    .height(3.dp),
             ) {
-                Box {
-                    AssistChip(
-                        onClick = { showSourceMenu = true },
+                if (isLoading) {
+                    LinearProgressIndicator(
+                        color = BraveAccentStart,
+                        trackColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            }
+
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .onGloballyPositioned { coords ->
+                        onCategoryBarBoundsChanged(coords.boundsInRoot())
+                    },
+            ) {
+                items(NewsSource.entries, key = { it.id }) { candidate ->
+                    val selected = candidate.id == sourceId
+                    FilterChip(
+                        selected = selected,
+                        onClick = {
+                            if (candidate.id != sourceId) {
+                                scope.launch { prefs2.newsFeedSource.set(candidate.id) }
+                            } else {
+                                triggerRefresh()
+                            }
+                        },
                         label = {
                             Text(
-                                text = stringResource(id = source.labelRes),
+                                text = stringResource(id = candidate.labelRes),
                                 maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
+                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                             )
                         },
-                        trailingIcon = {
-                            Icon(
-                                imageVector = Icons.Rounded.KeyboardArrowDown,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                            )
-                        },
-                    )
-                    DropdownMenu(
-                        expanded = showSourceMenu,
-                        onDismissRequest = { showSourceMenu = false },
-                    ) {
-                        NewsSource.entries.forEach { candidate ->
-                            DropdownMenuItem(
-                                text = { Text(stringResource(id = candidate.labelRes)) },
-                                trailingIcon = if (candidate == source) {
-                                    {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Check,
-                                            contentDescription = null,
-                                        )
-                                    }
-                                } else {
-                                    null
-                                },
-                                onClick = {
-                                    showSourceMenu = false
-                                    scope.launch {
-                                        prefs2.newsFeedSource.set(candidate.id)
-                                    }
-                                    refreshNonce++
-                                },
-                            )
-                        }
-                    }
-                }
-                Spacer(modifier = Modifier.weight(1f))
-                if (braveInstalled) {
-                    IconButton(
-                        onClick = {
-                            NewsFeedRepository.openApp(
-                                launcher,
-                                NewsFeedRepository.BRAVE_PACKAGE,
-                                "Brave",
-                            )
-                        },
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.OpenInBrowser,
-                            contentDescription = stringResource(id = R.string.feed_provider_brave),
-                        )
-                    }
-                }
-                IconButton(onClick = { refreshNonce++ }) {
-                    Icon(
-                        imageVector = Icons.Rounded.Refresh,
-                        contentDescription = stringResource(id = R.string.feed_refresh),
-                    )
-                }
-                IconButton(onClick = onOpenSettings) {
-                    Icon(
-                        imageVector = Icons.Rounded.Settings,
-                        contentDescription = stringResource(id = R.string.settings_button_text),
-                    )
-                }
-                IconButton(onClick = onClose) {
-                    Icon(
-                        imageVector = Icons.Rounded.Close,
-                        contentDescription = stringResource(id = android.R.string.cancel),
+                        shape = CircleShape,
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = BraveAccentStart.copy(alpha = 0.16f),
+                            selectedLabelColor = MaterialTheme.colorScheme.onSurface,
+                        ),
+                        border = FilterChipDefaults.filterChipBorder(
+                            enabled = true,
+                            selected = selected,
+                            selectedBorderColor = BraveAccentStart.copy(alpha = 0.65f),
+                        ),
                     )
                 }
             }
 
-            AnimatedVisibility(visible = isLoading && articles.isEmpty()) {
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 32.dp),
-                ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        CircularProgressIndicator(modifier = Modifier.size(28.dp))
-                        Spacer(modifier = Modifier.height(10.dp))
-                        Text(
-                            text = stringResource(id = R.string.feed_loading),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+            PullToRefreshBox(
+                isRefreshing = isLoading,
+                onRefresh = triggerRefresh,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+            ) {
+                when {
+                    isLoading && articles.isEmpty() -> {
+                        LoadingSkeletonList()
                     }
-                }
-            }
 
-            if (!isLoading && hasError && articles.isEmpty()) {
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(24.dp),
-                ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(
-                            text = stringResource(id = R.string.feed_empty_or_error),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Spacer(modifier = Modifier.height(12.dp))
-                        Button(onClick = { refreshNonce++ }) {
-                            Text(text = stringResource(id = R.string.feed_retry))
-                        }
-                    }
-                }
-            } else {
-                LazyColumn(
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.fillMaxSize(),
-                ) {
-                    items(articles, key = { it.url }) { article ->
-                        FeedArticleCard(
-                            article = article,
-                            onClick = {
-                                NewsFeedRepository.openArticleUrl(
-                                    context = launcher,
-                                    rawUrl = article.url,
-                                    preferBrave = preferBrave,
+                    !isLoading && hasError && articles.isEmpty() -> {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(24.dp),
+                        ) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(
+                                    text = stringResource(id = R.string.feed_empty_or_error),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
-                            },
-                        )
+                                Spacer(modifier = Modifier.height(12.dp))
+                                Button(onClick = triggerRefresh) {
+                                    Text(text = stringResource(id = R.string.feed_retry))
+                                }
+                            }
+                        }
+                    }
+
+                    else -> {
+                        LazyColumn(
+                            contentPadding = PaddingValues(
+                                start = 14.dp,
+                                end = 14.dp,
+                                top = 6.dp,
+                                bottom = 20.dp,
+                            ),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                            modifier = Modifier.fillMaxSize(),
+                        ) {
+                            itemsIndexed(
+                                items = articles,
+                                key = { _, item -> item.url },
+                            ) { index, article ->
+                                val showAsHero = article.imageUrl != null &&
+                                    (index == 0 || index % 6 == 0)
+                                val onClick = {
+                                    NewsFeedRepository.openArticleUrl(
+                                        context = launcher,
+                                        rawUrl = article.url,
+                                        preferBrave = preferBrave,
+                                    )
+                                }
+                                if (showAsHero) {
+                                    HeroNewsCard(article = article, onClick = onClick)
+                                } else {
+                                    CompactNewsCard(article = article, onClick = onClick)
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -676,40 +718,325 @@ private fun InAppFeedOverlayContent(
 }
 
 @Composable
-private fun FeedArticleCard(
+private fun BraveFeedHeader(
+    isLoading: Boolean,
+    braveInstalled: Boolean,
+    onOpenBrave: () -> Unit,
+    onRefresh: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onClose: () -> Unit,
+) {
+    val rotationTransition = rememberInfiniteTransition(label = "refreshSpin")
+    val spinAngle by rotationTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 850, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "refreshAngle",
+    )
+
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 16.dp, end = 8.dp, top = 10.dp, bottom = 6.dp),
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .size(34.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(
+                    Brush.linearGradient(listOf(BraveAccentStart, BraveAccentEnd)),
+                ),
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Newspaper,
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.size(19.dp),
+            )
+        }
+        Spacer(modifier = Modifier.width(10.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = stringResource(id = R.string.feed_header_title),
+                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+            )
+            if (isLoading) {
+                Text(
+                    text = stringResource(id = R.string.feed_updating),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = BraveAccentStart,
+                    maxLines = 1,
+                )
+            }
+        }
+        if (braveInstalled) {
+            IconButton(onClick = onOpenBrave) {
+                Icon(
+                    imageVector = Icons.Rounded.OpenInBrowser,
+                    contentDescription = stringResource(id = R.string.feed_provider_brave),
+                )
+            }
+        }
+        IconButton(onClick = onRefresh) {
+            Icon(
+                imageVector = Icons.Rounded.Refresh,
+                contentDescription = stringResource(id = R.string.feed_refresh),
+                modifier = Modifier.graphicsLayer {
+                    rotationZ = if (isLoading) spinAngle else 0f
+                },
+            )
+        }
+        IconButton(onClick = onOpenSettings) {
+            Icon(
+                imageVector = Icons.Rounded.Settings,
+                contentDescription = stringResource(id = R.string.settings_button_text),
+            )
+        }
+        IconButton(onClick = onClose) {
+            Icon(
+                imageVector = Icons.Rounded.Close,
+                contentDescription = stringResource(id = android.R.string.cancel),
+            )
+        }
+    }
+}
+
+@Composable
+private fun HeroNewsCard(
     article: NewsArticle,
     onClick: () -> Unit,
 ) {
     Card(
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(22.dp),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f),
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.88f),
+        ),
+        border = BorderStroke(
+            width = 1.dp,
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.30f),
         ),
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(22.dp))
             .clickable(onClick = onClick),
     ) {
-        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
-            val meta = listOf(article.source, article.publishedLabel)
-                .filter { it.isNotBlank() }
-                .joinToString(" • ")
-            if (meta.isNotEmpty()) {
+        Column {
+            article.imageUrl?.let { url ->
+                ArticleThumbnailImage(
+                    imageUrl = url,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(16f / 9f),
+                )
+            }
+            Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
+                PublisherMetaRow(article = article)
+                Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    text = meta,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                    maxLines = 1,
+                    text = article.title,
+                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 3,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Spacer(modifier = Modifier.height(6.dp))
+                if (!article.summary.isNullOrBlank()) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = article.summary,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
+        }
+    }
+}
+
+@Composable
+private fun CompactNewsCard(
+    article: NewsArticle,
+    onClick: () -> Unit,
+) {
+    Card(
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.84f),
+        ),
+        border = BorderStroke(
+            width = 1.dp,
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.24f),
+        ),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .clickable(onClick = onClick),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                PublisherMetaRow(article = article)
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = article.title,
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (!article.imageUrl.isNullOrEmpty()) {
+                Spacer(modifier = Modifier.width(12.dp))
+                ArticleThumbnailImage(
+                    imageUrl = article.imageUrl,
+                    modifier = Modifier
+                        .size(width = 96.dp, height = 88.dp)
+                        .clip(RoundedCornerShape(14.dp)),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PublisherMetaRow(article: NewsArticle) {
+    val context = LocalContext.current
+    val faviconUrl = remember(article.domain) { NewsFeedRepository.faviconUrl(article.domain) }
+    val initial = article.source.firstOrNull()?.uppercaseChar()?.toString() ?: "N"
+
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .size(18.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.primaryContainer),
+        ) {
+            if (faviconUrl != null) {
+                SubcomposeAsyncImage(
+                    model = remember(faviconUrl) {
+                        ImageRequest.Builder(context)
+                            .data(faviconUrl)
+                            .crossfade(true)
+                            .build()
+                    },
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                    error = {
+                        Text(
+                            text = initial,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        )
+                    },
+                )
+            } else {
+                Text(
+                    text = initial,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                )
+            }
+        }
+        Spacer(modifier = Modifier.width(7.dp))
+        Text(
+            text = article.source,
+            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false),
+        )
+        if (article.publishedLabel.isNotEmpty()) {
             Text(
-                text = article.title,
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Medium),
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 3,
-                overflow = TextOverflow.Ellipsis,
+                text = " • ${article.publishedLabel}",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ArticleThumbnailImage(
+    imageUrl: String,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val request = remember(imageUrl) {
+        ImageRequest.Builder(context)
+            .data(imageUrl)
+            .crossfade(true)
+            .build()
+    }
+    SubcomposeAsyncImage(
+        model = request,
+        contentDescription = null,
+        contentScale = ContentScale.Crop,
+        modifier = modifier.background(MaterialTheme.colorScheme.surfaceContainer),
+        loading = {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .placeholder(
+                        visible = true,
+                        highlight = PlaceholderHighlight.fade(),
+                    ),
+            )
+        },
+        error = {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Newspaper,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
+                    modifier = Modifier.size(28.dp),
+                )
+            }
+        },
+    )
+}
+
+@Composable
+private fun LoadingSkeletonList() {
+    LazyColumn(
+        contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = Modifier.fillMaxSize(),
+    ) {
+        item {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(250.dp)
+                    .clip(RoundedCornerShape(22.dp))
+                    .placeholder(visible = true, highlight = PlaceholderHighlight.fade()),
+            )
+        }
+        items(6) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(106.dp)
+                    .clip(RoundedCornerShape(18.dp))
+                    .placeholder(visible = true, highlight = PlaceholderHighlight.fade()),
             )
         }
     }
