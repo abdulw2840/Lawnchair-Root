@@ -507,24 +507,33 @@ private fun InAppFeedOverlayContent(
     val sourceId by prefs2.newsFeedSource.asState()
     val customUrl by prefs2.newsFeedCustomUrl.asState()
     val preferBrave by prefs2.newsFeedOpenInBrave.asState()
-    val braveInstalled = remember(launcher) {
-        NewsFeedRepository.isPackageInstalled(launcher, NewsFeedRepository.BRAVE_PACKAGE)
-    }
 
     var articles by remember { mutableStateOf<List<NewsArticle>>(emptyList()) }
     var isLoading by remember { mutableStateOf(false) }
     var hasError by remember { mutableStateOf(false) }
     var refreshNonce by remember { mutableIntStateOf(0) }
     var forceRefreshPending by remember { mutableStateOf(false) }
+    var loadedCacheKey by remember { mutableStateOf("") }
+    var lastHydratedKey by remember { mutableStateOf("") }
 
     val activeVisible = progress > 0.05f
     LaunchedEffect(activeVisible, sourceId, customUrl, refreshNonce) {
         if (!activeVisible) return@LaunchedEffect
         val force = forceRefreshPending
         forceRefreshPending = false
+        val currentKey = "$sourceId:$customUrl"
+        if (
+            !force &&
+            articles.isNotEmpty() &&
+            loadedCacheKey == currentKey &&
+            NewsFeedRepository.isCacheFreshInMemory(sourceId, customUrl)
+        ) {
+            return@LaunchedEffect
+        }
         isLoading = true
         hasError = false
         val result = NewsFeedRepository.loadArticles(
+            context = launcher,
             sourceId = sourceId,
             customUrl = customUrl,
             forceRefresh = force,
@@ -532,6 +541,10 @@ private fun InAppFeedOverlayContent(
         result
             .onSuccess { list ->
                 articles = list
+                loadedCacheKey = currentKey
+                if (force) {
+                    lastHydratedKey = ""
+                }
                 hasError = list.isEmpty()
             }
             .onFailure {
@@ -549,9 +562,18 @@ private fun InAppFeedOverlayContent(
     }
 
     val articleUrlsKey = remember(articles) { articles.joinToString("|") { it.url } }
-    LaunchedEffect(activeVisible, articleUrlsKey) {
-        if (!activeVisible || articles.isEmpty()) return@LaunchedEffect
-        val hydrated = NewsFeedRepository.hydrateMissingThumbnails(articles)
+    val hydrationKey = "$sourceId:$customUrl:$refreshNonce:$articleUrlsKey"
+    LaunchedEffect(activeVisible, hydrationKey) {
+        if (!activeVisible || articles.isEmpty() || lastHydratedKey == hydrationKey) {
+            return@LaunchedEffect
+        }
+        lastHydratedKey = hydrationKey
+        val hydrated = NewsFeedRepository.hydrateMissingThumbnails(
+            context = launcher,
+            sourceId = sourceId,
+            customUrl = customUrl,
+            articles = articles,
+        )
         if (hydrated.isNotEmpty()) {
             articles = articles.map { item ->
                 val img = hydrated[item.url]
@@ -578,14 +600,6 @@ private fun InAppFeedOverlayContent(
         ) {
             BraveFeedHeader(
                 isLoading = isLoading,
-                braveInstalled = braveInstalled,
-                onOpenBrave = {
-                    NewsFeedRepository.openApp(
-                        launcher,
-                        NewsFeedRepository.BRAVE_PACKAGE,
-                        "Brave",
-                    )
-                },
                 onRefresh = triggerRefresh,
                 onOpenSettings = onOpenSettings,
                 onClose = onClose,
@@ -720,8 +734,6 @@ private fun InAppFeedOverlayContent(
 @Composable
 private fun BraveFeedHeader(
     isLoading: Boolean,
-    braveInstalled: Boolean,
-    onOpenBrave: () -> Unit,
     onRefresh: () -> Unit,
     onOpenSettings: () -> Unit,
     onClose: () -> Unit,
@@ -773,14 +785,6 @@ private fun BraveFeedHeader(
                     style = MaterialTheme.typography.labelSmall,
                     color = BraveAccentStart,
                     maxLines = 1,
-                )
-            }
-        }
-        if (braveInstalled) {
-            IconButton(onClick = onOpenBrave) {
-                Icon(
-                    imageVector = Icons.Rounded.OpenInBrowser,
-                    contentDescription = stringResource(id = R.string.feed_provider_brave),
                 )
             }
         }

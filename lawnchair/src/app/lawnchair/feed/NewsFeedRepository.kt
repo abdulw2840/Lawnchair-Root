@@ -6,10 +6,12 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.text.Html
+import android.util.AtomicFile
 import android.util.Xml
 import android.widget.Toast
 import androidx.annotation.StringRes
 import com.android.launcher3.R
+import java.io.File
 import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
@@ -22,9 +24,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
 import org.xmlpull.v1.XmlPullParser
 
 enum class NewsSource(
@@ -95,16 +101,22 @@ data class NewsArticle(
 object NewsFeedRepository {
     const val BRAVE_PACKAGE = "com.brave.browser"
     const val GOOGLE_APP_PACKAGE = "com.google.android.googlequicksearchbox"
-    private const val CACHE_TTL_MS = 10 * 60 * 1000L
+    private const val CACHE_TTL_MS = 12 * 60 * 60 * 1000L
+    private const val CACHE_FILE_NAME = "news_feed_cache.json"
     private const val MAX_ARTICLES = 36
     private const val OG_MAX_BYTES = 32 * 1024
 
     private data class CachedFeed(
         val articles: List<NewsArticle>,
         val fetchedAtMs: Long,
+        val thumbnailsHydrated: Boolean = false,
     )
 
     private val cache = ConcurrentHashMap<String, CachedFeed>()
+    private val diskMutex = Mutex()
+
+    @Volatile
+    private var diskLoaded = false
     private val ogImageCache = ConcurrentHashMap<String, String>()
     private val ogNoImage = "__none__"
 
@@ -139,7 +151,19 @@ object NewsFeedRepository {
         }
     }
 
+    fun cacheKeyFor(sourceId: String, customUrl: String): String {
+        val urls = resolveFeedUrls(sourceId, customUrl)
+        return "$sourceId:${urls.joinToString("|")}"
+    }
+
+    fun isCacheFreshInMemory(sourceId: String, customUrl: String): Boolean {
+        val key = cacheKeyFor(sourceId, customUrl)
+        val cached = cache[key] ?: return false
+        return System.currentTimeMillis() - cached.fetchedAtMs < CACHE_TTL_MS
+    }
+
     suspend fun loadArticles(
+        context: Context,
         sourceId: String,
         customUrl: String,
         forceRefresh: Boolean = false,
@@ -148,13 +172,14 @@ object NewsFeedRepository {
         if (urls.isEmpty()) {
             return@withContext Result.failure(IllegalArgumentException("Feed URL is empty or invalid"))
         }
+        ensureDiskCacheLoaded(context)
         val cacheKey = "$sourceId:${urls.joinToString("|")}"
         val now = System.currentTimeMillis()
         val cached = cache[cacheKey]
         if (!forceRefresh && cached != null && now - cached.fetchedAtMs < CACHE_TTL_MS) {
-            return@withContext Result.success(cached.articles)
+            return@withContext Result.success(refreshRelativeTimes(cached.articles))
         }
-        runCatching {
+        val networkResult = runCatching {
             val combined = coroutineScope {
                 urls.map { url ->
                     async {
@@ -166,14 +191,30 @@ object NewsFeedRepository {
             if (merged.isEmpty()) {
                 throw IllegalStateException("No articles returned")
             }
-            cache[cacheKey] = CachedFeed(merged, System.currentTimeMillis())
+            cache[cacheKey] = CachedFeed(
+                articles = merged,
+                fetchedAtMs = System.currentTimeMillis(),
+                thumbnailsHydrated = false,
+            )
+            persistDiskCache(context)
             merged
         }
+        if (networkResult.isFailure && !forceRefresh && cached != null) {
+            return@withContext Result.success(refreshRelativeTimes(cached.articles))
+        }
+        networkResult
     }
 
     suspend fun hydrateMissingThumbnails(
+        context: Context,
+        sourceId: String,
+        customUrl: String,
         articles: List<NewsArticle>,
     ): Map<String, String> = withContext(Dispatchers.IO) {
+        val cacheKey = cacheKeyFor(sourceId, customUrl)
+        if (cache[cacheKey]?.thumbnailsHydrated == true) {
+            return@withContext emptyMap()
+        }
         val candidates = articles
             .filter {
                 it.imageUrl == null &&
@@ -182,7 +223,10 @@ object NewsFeedRepository {
                     ogImageCache[it.url] != ogNoImage
             }
             .take(15)
-        if (candidates.isEmpty()) return@withContext emptyMap()
+        if (candidates.isEmpty()) {
+            markThumbnailsHydrated(context, cacheKey, emptyMap())
+            return@withContext emptyMap()
+        }
 
         val semaphore = Semaphore(4)
         val resolved = ConcurrentHashMap<String, String>()
@@ -206,7 +250,126 @@ object NewsFeedRepository {
                 }
             }.awaitAll()
         }
+        markThumbnailsHydrated(context, cacheKey, resolved)
         resolved
+    }
+
+    private suspend fun markThumbnailsHydrated(
+        context: Context,
+        cacheKey: String,
+        resolvedImages: Map<String, String>,
+    ) {
+        val entry = cache[cacheKey] ?: return
+        val updatedArticles = if (resolvedImages.isEmpty()) {
+            entry.articles
+        } else {
+            entry.articles.map { item ->
+                val img = resolvedImages[item.url]
+                if (img != null && item.imageUrl == null) item.copy(imageUrl = img) else item
+            }
+        }
+        cache[cacheKey] = entry.copy(
+            articles = updatedArticles,
+            thumbnailsHydrated = true,
+        )
+        persistDiskCache(context)
+    }
+
+    private fun refreshRelativeTimes(articles: List<NewsArticle>): List<NewsArticle> {
+        return articles.map { item ->
+            if (item.publishedEpochMs > 0L) {
+                item.copy(publishedLabel = formatRelativeTime(item.publishedEpochMs, item.publishedLabel))
+            } else {
+                item
+            }
+        }
+    }
+
+    private suspend fun ensureDiskCacheLoaded(context: Context) {
+        if (diskLoaded) return
+        diskMutex.withLock {
+            if (diskLoaded) return
+            val file = File(context.cacheDir, CACHE_FILE_NAME)
+            if (file.isFile) {
+                runCatching {
+                    val root = JSONObject(file.readText(Charsets.UTF_8))
+                    val keys = root.keys()
+                    while (keys.hasNext()) {
+                        val key = keys.next()
+                        val obj = root.optJSONObject(key) ?: continue
+                        val fetchedAtMs = obj.optLong("fetchedAtMs", 0L)
+                        val hydrated = obj.optBoolean("thumbnailsHydrated", false)
+                        val arr = obj.optJSONArray("articles") ?: continue
+                        val list = ArrayList<NewsArticle>(arr.length())
+                        for (i in 0 until arr.length()) {
+                            val item = arr.optJSONObject(i) ?: continue
+                            list.add(
+                                NewsArticle(
+                                    title = item.optString("title"),
+                                    url = item.optString("url"),
+                                    source = item.optString("source"),
+                                    publishedLabel = item.optString("publishedLabel"),
+                                    publishedEpochMs = item.optLong("publishedEpochMs", 0L),
+                                    imageUrl = item.optString("imageUrl").takeIf { it.isNotEmpty() },
+                                    domain = item.optString("domain").takeIf { it.isNotEmpty() },
+                                    summary = item.optString("summary").takeIf { it.isNotEmpty() },
+                                ),
+                            )
+                        }
+                        if (list.isNotEmpty()) {
+                            cache.putIfAbsent(key, CachedFeed(list, fetchedAtMs, hydrated))
+                        }
+                    }
+                }
+            }
+            diskLoaded = true
+        }
+    }
+
+    private suspend fun persistDiskCache(context: Context) {
+        diskMutex.withLock {
+            runCatching {
+                val root = JSONObject()
+                val now = System.currentTimeMillis()
+                for ((key, entry) in cache) {
+                    // Retain cached feeds up to 24h on disk; refresh happens at 12h.
+                    if (now - entry.fetchedAtMs > CACHE_TTL_MS * 2) continue
+                    val arr = JSONArray()
+                    for (a in entry.articles) {
+                        arr.put(
+                            JSONObject().apply {
+                                put("title", a.title)
+                                put("url", a.url)
+                                put("source", a.source)
+                                put("publishedLabel", a.publishedLabel)
+                                put("publishedEpochMs", a.publishedEpochMs)
+                                a.imageUrl?.let { put("imageUrl", it) }
+                                a.domain?.let { put("domain", it) }
+                                a.summary?.let { put("summary", it) }
+                            },
+                        )
+                    }
+                    root.put(
+                        key,
+                        JSONObject().apply {
+                            put("fetchedAtMs", entry.fetchedAtMs)
+                            put("thumbnailsHydrated", entry.thumbnailsHydrated)
+                            put("articles", arr)
+                        },
+                    )
+                }
+                val file = File(context.cacheDir, CACHE_FILE_NAME)
+                val atomic = AtomicFile(file)
+                val fos = atomic.startWrite()
+                try {
+                    fos.write(root.toString().toByteArray(Charsets.UTF_8))
+                    atomic.finishWrite(fos)
+                } catch (e: Exception) {
+                    atomic.failWrite(fos)
+                    throw e
+                }
+            }
+        }
     }
 
     fun faviconUrl(domain: String?): String? {
