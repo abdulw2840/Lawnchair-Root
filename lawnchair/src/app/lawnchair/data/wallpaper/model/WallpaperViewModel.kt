@@ -6,6 +6,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.lawnchair.data.wallpaper.Wallpaper
 import app.lawnchair.wallpaper.WallpaperManagerCompat
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -23,7 +24,7 @@ class WallpaperViewModel(application: Application) : AndroidViewModel(applicatio
 
     private val listener = object : WallpaperManagerCompat.OnColorsChangedListener {
         override fun onColorsChanged() {
-            viewModelScope.launch {
+            viewModelScope.launch(Dispatchers.IO) {
                 mutex.withLock {
                     saveWallpaper(wallpaperManagerCompat.wallpaperManager)
                 }
@@ -47,7 +48,7 @@ class WallpaperViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     private fun loadTopWallpapers() {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             mutex.withLock {
                 refreshWallpapers()
             }

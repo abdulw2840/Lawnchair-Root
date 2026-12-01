@@ -56,9 +56,9 @@ class OverlayCallbackImpl(private val mLauncher: LawnchairLauncher) :
     private fun resolveInAppMode(): InAppFeedMode? {
         val provider = PreferenceManager.getInstance(mLauncher).feedProvider.get()
         return when (provider) {
-            FeedBridge.PROVIDER_BUILTIN_NEWS -> InAppFeedMode.NEWS_READER
-
-            FeedBridge.PROVIDER_BRAVE -> InAppFeedMode.QUICK_BRAVE
+            FeedBridge.PROVIDER_BUILTIN_NEWS,
+            FeedBridge.PROVIDER_BRAVE,
+            -> InAppFeedMode.NEWS_READER
 
             FeedBridge.PROVIDER_GOOGLE_DISCOVER -> InAppFeedMode.QUICK_GOOGLE
 

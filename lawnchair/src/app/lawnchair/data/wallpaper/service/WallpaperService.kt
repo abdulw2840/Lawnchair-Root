@@ -38,10 +38,25 @@ class WallpaperService @Inject constructor(
                 return
             }
             val wallpaperDrawable = wallpaperManager.drawable ?: return
-            val currentBitmap = (wallpaperDrawable as? BitmapDrawable)?.bitmap
+            val rawBitmap = (wallpaperDrawable as? BitmapDrawable)?.bitmap
                 ?: wallpaperDrawable.toBitmap()
+            val maxEdge = 2048
+            val currentBitmap = if (rawBitmap.width > maxEdge || rawBitmap.height > maxEdge) {
+                val scale = maxEdge.toFloat() / maxOf(rawBitmap.width, rawBitmap.height)
+                android.graphics.Bitmap.createScaledBitmap(
+                    rawBitmap,
+                    (rawBitmap.width * scale).toInt().coerceAtLeast(1),
+                    (rawBitmap.height * scale).toInt().coerceAtLeast(1),
+                    true,
+                )
+            } else {
+                rawBitmap
+            }
 
             val byteArray = bitmapToByteArray(currentBitmap)
+            if (currentBitmap !== rawBitmap) {
+                currentBitmap.recycle()
+            }
 
             saveWallpaper(byteArray)
         } catch (e: SecurityException) {

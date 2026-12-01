@@ -45,29 +45,10 @@ fun getProviders(context: Context): List<ProviderInfo> {
 
 fun getEntries(context: Context): List<ListPreferenceEntry<String>> {
     val externalProviders = getProviders(context)
-    val autoBridge = FeedBridge.getInstance(context).resolveAnyInstalledBridge()
-    val autoBridgeLabel = autoBridge?.let { bridge ->
-        externalProviders.firstOrNull { it.packageName == bridge.packageName }?.name
-            ?: bridge.packageName
-    }
     val builtInEntries = listOf(
-        ListPreferenceEntry(
-            value = FeedBridge.PROVIDER_AUTO,
-            label = {
-                if (autoBridgeLabel != null) {
-                    stringResource(R.string.feed_provider_auto_bridge, autoBridgeLabel)
-                } else {
-                    stringResource(R.string.feed_provider_auto_builtin)
-                }
-            },
-        ),
         ListPreferenceEntry(
             value = FeedBridge.PROVIDER_BUILTIN_NEWS,
             label = { stringResource(R.string.feed_provider_builtin_news) },
-        ),
-        ListPreferenceEntry(
-            value = FeedBridge.PROVIDER_BRAVE,
-            label = { stringResource(R.string.feed_provider_brave) },
         ),
         ListPreferenceEntry(
             value = FeedBridge.PROVIDER_GOOGLE_DISCOVER,
@@ -108,7 +89,7 @@ fun FeedPreference(
             if (resolvedExternal != null && entries.any { it.value == resolvedExternal }) {
                 resolvedExternal
             } else {
-                FeedBridge.PROVIDER_AUTO
+                FeedBridge.PROVIDER_BUILTIN_NEWS
             }
         }
     }

@@ -55,7 +55,7 @@ public class WorkspaceRevealAnim {
     private static final String TAG = "WorkspaceRevealAnim";
 
     // Should be used for animations running alongside this WorkspaceRevealAnim.
-    public static final int DURATION_MS = 350;
+    public static final int DURATION_MS = 280;
     private static final FloatProperty<Workspace<?>> WORKSPACE_SCALE_PROPERTY =
             WORKSPACE_SCALE_PROPERTY_FACTORY.get(SCALE_INDEX_REVEAL_ANIM);
 
@@ -99,7 +99,7 @@ public class WorkspaceRevealAnim {
                 .getSysUIMultiplier().animateToValue(0f, 1f));
 
         mAnimators.setDuration(DURATION_MS);
-        mAnimators.setInterpolator(Interpolators.DECELERATED_EASE);
+        mAnimators.setInterpolator(Interpolators.EMPHASIZED_DECELERATE);
         mAnimators.addListener(new AnimatorListenerAdapter() {
             @Override
             public void onAnimationCancel(Animator animation) {
@@ -118,12 +118,12 @@ public class WorkspaceRevealAnim {
     private <T extends View>  void addRevealAnimatorsForView(T v, FloatProperty<T> scaleProperty) {
         ObjectAnimator scale = ObjectAnimator.ofFloat(v, scaleProperty, mScaleStart, 1f);
         scale.setDuration(DURATION_MS);
-        scale.setInterpolator(Interpolators.DECELERATED_EASE);
+        scale.setInterpolator(Interpolators.EMPHASIZED_DECELERATE);
         mAnimators.play(scale);
 
-        ObjectAnimator alpha = ObjectAnimator.ofFloat(v, View.ALPHA, 0, 1f);
+        ObjectAnimator alpha = ObjectAnimator.ofFloat(v, View.ALPHA, 0.35f, 1f);
         alpha.setDuration(DURATION_MS);
-        alpha.setInterpolator(Interpolators.DECELERATED_EASE);
+        alpha.setInterpolator(Interpolators.EMPHASIZED_DECELERATE);
         mAnimators.play(alpha);
 
         mAnimators.addListener(new AnimatorListenerAdapter() {

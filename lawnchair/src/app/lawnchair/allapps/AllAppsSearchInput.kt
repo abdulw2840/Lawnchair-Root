@@ -134,6 +134,7 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
     private var initialPaddingRight: Int = 0
     private var paddingAnimator: ValueAnimator? = null
     private var hideSearchBar = false
+    private var isHandlingSecretCommand = false
 
     override fun onFinishInflate() {
         super.onFinishInflate()
@@ -221,11 +222,7 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
 
                 val actions = QsbActions(
                     onQsbClick = {
-                        if (input.text.isNullOrEmpty()) {
-                            searchAlgorithm?.doZeroStateSearch(this@AllAppsSearchInput)
-                        }
-                        input.requestFocus()
-                        postShowKeyboard()
+                        focusInputForSearch()
                     },
                     onStartIconClick = if (shouldShowIcons) {
                         {
@@ -297,13 +294,16 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
             }
         }
 
+        setOnClickListener {
+            focusInputForSearch()
+        }
+
         // Stop Compose QSB from disappearing
         // https://stackoverflow.com/questions/72781705/jetpack-compose-view-not-drawing-when-coming-back-to-fragment/77496737#77496737
         qsbShell.addOnAttachStateChangeListener(object : OnAttachStateChangeListener {
             override fun onViewAttachedToWindow(v: View) {
                 queryEmpty = input.text.isNullOrEmpty()
                 requestLayout()
-                qsbShell.disposeComposition()
             }
             override fun onViewDetachedFromWindow(v: View) {
                 qsbShell.disposeComposition()
@@ -372,21 +372,29 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
                     val enableDebugMenu = prefs.enableDebugMenu
                     enableDebugMenu.set(!enableDebugMenu.get())
                     launcher.stateManager.goToState(LauncherState.NORMAL)
-                } else if (input.text?.toString()?.trim()?.equals("show h", ignoreCase = true) == true) {
-                    input.reset()
-                    val pin = prefs2.hiddenVaultPin.firstCached()
-                    val openHiddenApps = {
-                        context.startActivity(
-                            PreferenceActivity.createIntent(
-                                context,
-                                AppDrawerHiddenApps(unlocked = true),
-                            ),
-                        )
-                    }
-                    if (pin.isNotEmpty()) {
-                        RootVaultDialogs.showEnterPinDialog(launcher, pin, openHiddenApps)
-                    } else {
-                        openHiddenApps()
+                } else if (input.text?.toString()?.trim()?.equals("show h", ignoreCase = true) == true && !isHandlingSecretCommand) {
+                    isHandlingSecretCommand = true
+                    input.post {
+                        try {
+                            input.hideKeyboard()
+                            input.reset()
+                            val pin = prefs2.hiddenVaultPin.firstCached()
+                            val openHiddenApps = {
+                                context.startActivity(
+                                    PreferenceActivity.createIntent(
+                                        context,
+                                        AppDrawerHiddenApps(unlocked = true),
+                                    ),
+                                )
+                            }
+                            if (pin.isNotEmpty()) {
+                                RootVaultDialogs.showEnterPinDialog(launcher, pin, openHiddenApps)
+                            } else {
+                                openHiddenApps()
+                            }
+                        } finally {
+                            isHandlingSecretCommand = false
+                        }
                     }
                 }
 
@@ -536,11 +544,25 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
         isDirectFocus = directFocus
     }
 
+    private fun focusInputForSearch() {
+        if (input.text.isNullOrEmpty()) {
+            searchAlgorithm?.doZeroStateSearch(this)
+        }
+        setDirectFocus(true)
+        input.isFocusable = true
+        input.isFocusableInTouchMode = true
+        input.requestFocusFromTouch()
+        postShowKeyboard()
+    }
+
     /**
      * Posts IME show until after focus/layout settle so InputMethodManager has bound [input].
      */
     private fun postShowKeyboard() {
         input.post {
+            if (!input.hasFocus()) {
+                input.requestFocusFromTouch()
+            }
             if (input.hasFocus()) {
                 input.showKeyboard()
             }

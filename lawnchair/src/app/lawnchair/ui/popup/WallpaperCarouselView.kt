@@ -5,7 +5,6 @@ import android.annotation.SuppressLint
 import android.app.WallpaperManager
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.util.AttributeSet
 import android.util.Log
 import android.view.Gravity
@@ -26,6 +25,7 @@ import app.lawnchair.views.component.IconFrame
 import com.android.launcher3.R
 import com.android.launcher3.util.Themes
 import java.io.File
+import java.io.FileInputStream
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -43,6 +43,8 @@ class WallpaperCarouselView @JvmOverloads constructor(
     private val viewModel = WallpaperViewModel(launcher.application)
     private val deviceProfile = launcher.deviceProfile
     private var currentItemIndex = 0
+    private var isSettingWallpaper = false
+    private var lastRenderedWallpapers: List<Wallpaper> = emptyList()
     private val iconFrame = IconFrame(context).apply {
         setIcon(R.drawable.ic_tick)
         setBackgroundWithRadius(Themes.getColorAccent(context), 100F)
@@ -65,6 +67,7 @@ class WallpaperCarouselView @JvmOverloads constructor(
     }
 
     private fun displayWallpapers(wallpapers: List<Wallpaper>) {
+        lastRenderedWallpapers = wallpapers
         removeAllViews()
         val totalWidth = calculateTotalWidth()
         val firstItemWidth = if (wallpapers.size <= 1) totalWidth.toDouble() else totalWidth * 0.4
@@ -106,13 +109,12 @@ class WallpaperCarouselView @JvmOverloads constructor(
                 LayoutParams.MATCH_PARENT,
             ).apply { setMargins(if (index > 0) margin else 0, 0, 0, 0) }
 
-            setOnTouchListener { _, _ ->
+            setOnClickListener {
                 if (index != currentItemIndex) {
                     animateWidthTransition(index, firstItemWidth, itemWidth)
                 } else {
                     setWallpaper(wallpaper)
                 }
-                true
             }
         }
     }
@@ -160,7 +162,13 @@ class WallpaperCarouselView @JvmOverloads constructor(
     }
 
     private fun setWallpaper(wallpaper: Wallpaper) {
-        val currentCardView = getChildAt(currentItemIndex) as? CardView ?: return
+        if (isSettingWallpaper) return
+        isSettingWallpaper = true
+        val currentCardView = getChildAt(currentItemIndex) as? CardView
+        if (currentCardView == null) {
+            isSettingWallpaper = false
+            return
+        }
         val spinner = createLoadingSpinner()
 
         currentCardView.removeView(iconFrame)
@@ -168,17 +176,33 @@ class WallpaperCarouselView @JvmOverloads constructor(
 
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                val bitmap = BitmapFactory.decodeFile(wallpaper.imagePath)
-                if (bitmap != null) {
-                    try {
-                        WallpaperManager.getInstance(context).setBitmap(
-                            bitmap,
-                            null,
-                            true,
-                            WallpaperManager.FLAG_SYSTEM,
-                        )
-                    } finally {
-                        bitmap.recycle()
+                val file = File(wallpaper.imagePath)
+                if (file.isFile) {
+                    val manager = WallpaperManager.getInstance(context)
+                    val streamed = runCatching {
+                        FileInputStream(file).use { stream ->
+                            manager.setStream(
+                                stream,
+                                null,
+                                true,
+                                WallpaperManager.FLAG_SYSTEM,
+                            )
+                        }
+                    }.isSuccess
+                    if (!streamed) {
+                        val bitmap = decodeSampledWallpaper(wallpaper.imagePath, 2048, 2048)
+                        if (bitmap != null) {
+                            try {
+                                manager.setBitmap(
+                                    bitmap,
+                                    null,
+                                    true,
+                                    WallpaperManager.FLAG_SYSTEM,
+                                )
+                            } finally {
+                                bitmap.recycle()
+                            }
+                        }
                     }
                     viewModel.updateWallpaperRank(wallpaper)
                 }
@@ -188,6 +212,7 @@ class WallpaperCarouselView @JvmOverloads constructor(
                 Log.e("WallpaperCarouselView", "Out of memory setting wallpaper", e)
             } finally {
                 withContext(Dispatchers.Main) {
+                    isSettingWallpaper = false
                     if (currentCardView.isAttachedToWindow) {
                         currentCardView.removeView(spinner)
                         addIconFrameToCenter(currentCardView)
@@ -224,7 +249,10 @@ class WallpaperCarouselView @JvmOverloads constructor(
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
         if (w > 0 && (w != oldw || childCount == 0)) {
-            viewModel.wallpapers.value?.let { displayWallpapers(it) }
+            val current = viewModel.wallpapers.value
+            if (current.isNotEmpty() && (current != lastRenderedWallpapers || w != oldw || childCount == 0)) {
+                displayWallpapers(current)
+            }
         }
     }
 

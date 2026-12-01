@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.util.AttributeSet
 import android.view.Gravity
+import android.view.inputmethod.InputMethodManager
 import androidx.core.graphics.ColorUtils
 import app.lawnchair.theme.color.tokens.ColorTokens
 import app.lawnchair.util.EditTextExtensions.setCursorColor
@@ -30,7 +31,15 @@ class FallbackSearchInputView(context: Context, attrs: AttributeSet?) : Extended
             super.reset()
         } finally {
             isResetting = false
+            context.getSystemService(InputMethodManager::class.java)?.restartInput(this)
         }
+    }
+
+    override fun showKeyboard(): Boolean {
+        isFocusable = true
+        isFocusableInTouchMode = true
+        requestFocusFromTouch()
+        return super.showKeyboard()
     }
 
     fun initialize(appsView: ActivityAllAppsContainerView<*>?) {

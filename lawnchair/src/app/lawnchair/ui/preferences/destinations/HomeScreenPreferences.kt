@@ -157,11 +157,9 @@ fun HomeScreenPreferences(
         val feedAvailable = OverlayCallbackImpl.minusOneAvailable(context)
         val enableFeedAdapter = prefs2.enableFeed.getAdapter()
         val feedProvider by prefs.feedProvider.getAdapter().state
-        val hasExternalBridge = remember(context) {
-            FeedBridge.getInstance(context).hasWorkingExternalBridge()
-        }
         val usingBuiltinNews = feedProvider == FeedBridge.PROVIDER_BUILTIN_NEWS ||
-            (feedProvider == FeedBridge.PROVIDER_AUTO && !hasExternalBridge)
+            feedProvider == FeedBridge.PROVIDER_AUTO ||
+            feedProvider == FeedBridge.PROVIDER_BRAVE
         val braveInstalled = remember(context) {
             NewsFeedRepository.isPackageInstalled(context, NewsFeedRepository.BRAVE_PACKAGE)
         }
@@ -171,15 +169,6 @@ fun HomeScreenPreferences(
 
         PreferenceGroup(
             heading = stringResource(id = R.string.minus_one),
-            description = if (
-                enableFeedAdapter.state.value &&
-                !hasExternalBridge &&
-                feedProvider == FeedBridge.PROVIDER_AUTO
-            ) {
-                stringResource(id = R.string.feed_no_external_bridge_hint)
-            } else {
-                null
-            },
         ) {
             SwitchPreference(
                 adapter = enableFeedAdapter,
