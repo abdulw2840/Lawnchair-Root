@@ -18,6 +18,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.LifecycleOwner
 import app.lawnchair.data.wallpaper.Wallpaper
 import app.lawnchair.data.wallpaper.model.WallpaperViewModel
+import app.lawnchair.data.wallpaper.service.WallpaperService
 import app.lawnchair.launcher
 import app.lawnchair.util.decodeSampledBitmapFromFile
 import app.lawnchair.util.observeOnce
@@ -48,6 +49,8 @@ class WallpaperCarouselView @JvmOverloads constructor(
     private val iconFrame = IconFrame(context).apply {
         setIcon(R.drawable.ic_tick)
         setBackgroundWithRadius(Themes.getColorAccent(context), 100F)
+        isClickable = false
+        isFocusable = false
     }
     private val loadingView = ProgressBar(context).apply { isIndeterminate = true }
     private val viewScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -110,11 +113,11 @@ class WallpaperCarouselView @JvmOverloads constructor(
             ).apply { setMargins(if (index > 0) margin else 0, 0, 0, 0) }
 
             setOnClickListener {
+                if (isSettingWallpaper) return@setOnClickListener
                 if (index != currentItemIndex) {
                     animateWidthTransition(index, firstItemWidth, itemWidth)
-                } else {
-                    setWallpaper(wallpaper)
                 }
+                setWallpaper(index, wallpaper)
             }
         }
     }
@@ -161,25 +164,26 @@ class WallpaperCarouselView @JvmOverloads constructor(
         }
     }
 
-    private fun setWallpaper(wallpaper: Wallpaper) {
+    private fun setWallpaper(targetIndex: Int, wallpaper: Wallpaper) {
         if (isSettingWallpaper) return
         isSettingWallpaper = true
-        val currentCardView = getChildAt(currentItemIndex) as? CardView
-        if (currentCardView == null) {
+        val targetCardView = getChildAt(targetIndex) as? CardView
+        if (targetCardView == null) {
             isSettingWallpaper = false
             return
         }
         val spinner = createLoadingSpinner()
+        val appContext = context.applicationContext
 
-        currentCardView.removeView(iconFrame)
-        currentCardView.addView(spinner)
+        (iconFrame.parent as? ViewGroup)?.removeView(iconFrame)
+        targetCardView.addView(spinner)
 
-        CoroutineScope(Dispatchers.IO).launch {
+        wallpaperApplyScope.launch {
             try {
                 val file = File(wallpaper.imagePath)
                 if (file.isFile) {
-                    val manager = WallpaperManager.getInstance(context)
-                    val streamed = runCatching {
+                    val manager = WallpaperManager.getInstance(appContext)
+                    val streamedId = runCatching {
                         FileInputStream(file).use { stream ->
                             manager.setStream(
                                 stream,
@@ -188,8 +192,8 @@ class WallpaperCarouselView @JvmOverloads constructor(
                                 WallpaperManager.FLAG_SYSTEM,
                             )
                         }
-                    }.isSuccess
-                    if (!streamed) {
+                    }.getOrDefault(0)
+                    if (streamedId <= 0) {
                         val bitmap = decodeSampledWallpaper(wallpaper.imagePath, 2048, 2048)
                         if (bitmap != null) {
                             try {
@@ -204,7 +208,7 @@ class WallpaperCarouselView @JvmOverloads constructor(
                             }
                         }
                     }
-                    viewModel.updateWallpaperRank(wallpaper)
+                    WallpaperService.INSTANCE.get(appContext).updateWallpaperRank(wallpaper)
                 }
             } catch (e: Exception) {
                 Log.e("WallpaperCarouselView", "Failed to set wallpaper: ${e.message}")
@@ -213,9 +217,11 @@ class WallpaperCarouselView @JvmOverloads constructor(
             } finally {
                 withContext(Dispatchers.Main) {
                     isSettingWallpaper = false
-                    if (currentCardView.isAttachedToWindow) {
-                        currentCardView.removeView(spinner)
-                        addIconFrameToCenter(currentCardView)
+                    if (targetCardView.isAttachedToWindow) {
+                        targetCardView.removeView(spinner)
+                        if (currentItemIndex == targetIndex) {
+                            addIconFrameToCenter(targetCardView)
+                        }
                     }
                 }
             }
@@ -280,8 +286,14 @@ class WallpaperCarouselView @JvmOverloads constructor(
                         start()
                     }
                 }
-                if (i == currentItemIndex) addIconFrameToCenter(cardView)
+                if (i == currentItemIndex && !isSettingWallpaper) {
+                    addIconFrameToCenter(cardView)
+                }
             }
         }
+    }
+
+    companion object {
+        private val wallpaperApplyScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     }
 }
