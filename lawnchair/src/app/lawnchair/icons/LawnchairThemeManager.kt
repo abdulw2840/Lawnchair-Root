@@ -48,6 +48,7 @@ constructor(
     lifecycle,
 ) {
     private val statePrefs1 = listOf(
+        prefs1.themedIcons,
         prefs1.wrapAdaptiveIcons,
         prefs1.transparentIconBackground,
         prefs1.shadowBGIcons,

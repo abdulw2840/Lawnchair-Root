@@ -149,7 +149,7 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
         qsbShell = ViewCompat.requireViewById(this, R.id.qsb_shell)
 
         qsbShell.apply {
-            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindow)
 
             setContent {
                 var isFocused by remember(input) { mutableStateOf(input.hasFocus()) }

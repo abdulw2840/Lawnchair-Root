@@ -285,6 +285,12 @@ public class FolderPagedView extends PagedView<PageIndicatorDots> implements Cli
             ShortcutAndWidgetContainer container = page.getShortcutsAndWidgets();
             for (int j = container.getChildCount() - 1; j >= 0; j--) {
                 View iconView = container.getChildAt(j);
+                iconView.animate().cancel();
+                iconView.setAlpha(1f);
+                iconView.setScaleX(1f);
+                iconView.setScaleY(1f);
+                iconView.setTranslationX(0f);
+                iconView.setTranslationY(0f);
                 iconView.setVisibility(View.VISIBLE);
                 if (iconView instanceof BubbleTextView) {
                     mViewCache.recycleView(R.layout.folder_application, iconView);

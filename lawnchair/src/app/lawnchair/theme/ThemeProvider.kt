@@ -58,7 +58,12 @@ class ThemeProvider @Inject constructor(
     private val wallpaperColorsChangedListener =
         object : WallpaperManagerCompat.OnColorsChangedListener {
             override fun onColorsChanged() {
-                if (accentColor is ColorOption.WallpaperPrimary) {
+                if (Utilities.ATLEAST_S) {
+                    colorSchemeMap[Pair(0, Style.TONAL_SPOT)] = SystemColorScheme(context)
+                }
+                if (accentColor is ColorOption.WallpaperPrimary ||
+                    accentColor is ColorOption.SystemAccent
+                ) {
                     notifyColorSchemeChanged()
                 }
             }

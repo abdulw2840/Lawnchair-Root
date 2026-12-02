@@ -821,7 +821,9 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
         mEmptyCellRank = items.size();
         items.add(null);    // Add an empty spot at the end
 
-        animateOpen(items, mEmptyCellRank / mContent.itemsPerPage());
+        int itemsPerPage = Math.max(1, mContent.itemsPerPage());
+        int initialPage = mEmptyCellRank > 0 ? (mEmptyCellRank - 1) / itemsPerPage : 0;
+        animateOpen(items, initialPage);
     }
 
     /**

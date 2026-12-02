@@ -25,8 +25,11 @@ import com.android.launcher3.Insettable
 import com.android.launcher3.R
 import com.android.launcher3.Utilities
 import com.android.launcher3.folder.FolderIcon
+import com.android.launcher3.icons.BitmapInfo
 import com.android.launcher3.model.data.ItemInfo
+import com.android.launcher3.model.data.ItemInfoWithIcon
 import com.android.launcher3.util.Executors
+import com.android.launcher3.util.Themes
 import com.android.launcher3.util.window.RefreshRateTracker.Companion.getSingleFrameMs
 import com.android.launcher3.views.FloatingIconView.getLocationBoundsForView
 import com.android.launcher3.views.FloatingIconViewCompanion.setPropertiesVisible
@@ -225,7 +228,8 @@ class LawnchairFloatingSurfaceView @JvmOverloads constructor(
             val c = mPicture.beginRecording(w, h)
             val targetItem = mTargetItemInfo
             if (icon is FolderIcon && targetItem != null) {
-                val drawablePair = Utilities.getFullDrawable(mLauncher, targetItem, w, h, false)
+                val useTheme = Themes.isThemedIconEnabled(mLauncher)
+                val drawablePair = Utilities.getFullDrawable(mLauncher, targetItem, w, h, useTheme)
                 val drawable = drawablePair?.first
                 if (drawable != null) {
                     drawable.setBounds(0, 0, w, h)
@@ -234,6 +238,13 @@ class LawnchairFloatingSurfaceView @JvmOverloads constructor(
                         badge.setBounds(0, 0, w, h)
                         badge.draw(c)
                     }
+                    return
+                }
+                if (targetItem is ItemInfoWithIcon) {
+                    val flags = if (useTheme) BitmapInfo.FLAG_THEMED else 0
+                    val themedDrawable = targetItem.newIcon(mLauncher, flags)
+                    themedDrawable.setBounds(0, 0, w, h)
+                    themedDrawable.draw(c)
                     return
                 }
             }

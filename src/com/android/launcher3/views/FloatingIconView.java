@@ -59,6 +59,7 @@ import com.android.launcher3.model.data.ItemInfo;
 import com.android.launcher3.model.data.ItemInfoWithIcon;
 import com.android.launcher3.popup.SystemShortcut;
 import com.android.launcher3.shortcuts.DeepShortcutView;
+import com.android.launcher3.util.Themes;
 
 import java.util.Objects;
 import java.util.function.Supplier;
@@ -337,7 +338,8 @@ public class FloatingIconView extends FrameLayout implements
             Pair<AdaptiveIconDrawable, Drawable> fullIcon = null;
             if (supportsAdaptiveIcons) {
                 boolean shouldThemeIcon = (btvIcon instanceof FastBitmapDrawable fbd)
-                        && fbd.isCreatedForTheme();
+                        ? fbd.isCreatedForTheme()
+                        : Themes.isThemedIconEnabled(l);
                 fullIcon = getFullDrawable(l, info, width, height, shouldThemeIcon);
             } else if (!(originalView instanceof BubbleTextView)) {
                 fullIcon = getFullDrawable(l, info, width, height, true /* shouldThemeIcon */);
