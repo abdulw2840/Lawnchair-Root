@@ -56,6 +56,7 @@ class RingerModePillView @JvmOverloads constructor(
     private var iconAnimator: ValueAnimator? = null
 
     private var downX = 0f
+    private var downY = 0f
     private var isDragging = false
     private var lastHapticSegment = activeIndex
 
@@ -151,6 +152,7 @@ class RingerModePillView @JvmOverloads constructor(
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 downX = event.x
+                downY = event.y
                 isDragging = false
                 lastHapticSegment = segmentIndexForX(event.x)
                 return true
@@ -158,7 +160,8 @@ class RingerModePillView @JvmOverloads constructor(
 
             MotionEvent.ACTION_MOVE -> {
                 val dx = abs(event.x - downX)
-                if (!isDragging && dx > touchSlop * 0.35f) {
+                val dy = abs(event.y - downY)
+                if (!isDragging && dx > touchSlop * 0.45f && dx >= dy) {
                     isDragging = true
                     parent?.requestDisallowInterceptTouchEvent(true)
                     thumbAnimator?.cancel()

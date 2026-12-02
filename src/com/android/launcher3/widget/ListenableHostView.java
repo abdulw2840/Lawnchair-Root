@@ -79,11 +79,6 @@ public class ListenableHostView extends LauncherAppWidgetHostView {
 
     @Override
     public boolean onInterceptTouchEvent(MotionEvent ev) {
-        if (mIsCustomRingerWidget
-                && ev.getActionMasked() == MotionEvent.ACTION_DOWN
-                && getParent() != null) {
-            getParent().requestDisallowInterceptTouchEvent(true);
-        }
         return super.onInterceptTouchEvent(ev);
     }
 

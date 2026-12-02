@@ -63,8 +63,17 @@ data class IconAnimationData(
             // layout and preview data
             val itemsInPreview =
                 if (largeLayout != null) {
-                    if (page == 0) folderItemsOnPage.take(largeLayout.directLaunchCount)
-                    else emptyList()
+                    val visibleCount =
+                        if (largeLayout.hasOverflow) {
+                            minOf(
+                                numItemsOnPage,
+                                largeLayout.directLaunchCount +
+                                    app.lawnchair.workspace.LargeFolderPreviewLayout.MAX_PREVIEW_SLOTS,
+                            )
+                        } else {
+                            minOf(numItemsOnPage, largeLayout.directLaunchCount)
+                        }
+                    if (page == 0) folderItemsOnPage.take(visibleCount) else emptyList()
                 } else {
                     getPreviewIconsOnPage(this, page)
                 }
@@ -99,26 +108,31 @@ data class IconAnimationData(
                         }
                     val iconScale = slot.width / baseIconSize
                     val initialIconScale = iconScale / folderAnimationData.folderScale
-                    val slotOffsetX = slot.left - largeLayout.cardBounds.left
-                    val slotOffsetY = slot.top - largeLayout.cardBounds.top
-                    val iconPosX =
-                        (content.paddingLeft +
-                            (slotOffsetX + folderAnimationData.previewOffsetX) /
-                                folderAnimationData.folderScale -
-                            ((iconLayoutParams.width - baseIconSize) * iconScale) / 2f /
-                                folderAnimationData.folderScale)
-                    val paddingTop =
-                        (currentIcon.paddingTop * iconScale) / folderAnimationData.folderScale
-                    val iconPosY =
-                        (content.paddingTop + slotOffsetY / folderAnimationData.folderScale -
-                            paddingTop)
+                    val rtlContentShift =
+                        (folderAnimationData.previewOffsetX -
+                            (content.paddingLeft * folderAnimationData.initialFolderScale)
+                                .toInt()) / folderAnimationData.folderScale
+                    val targetDrawableCenterX =
+                        rtlContentShift +
+                            (slot.centerX - largeLayout.cardBounds.left) /
+                                folderAnimationData.folderScale
+                    val targetDrawableCenterY =
+                        (slot.centerY - largeLayout.cardBounds.top) /
+                            folderAnimationData.folderScale
+                    val drawableOffsetYFromViewCenter =
+                        currentIcon.paddingTop + baseIconSize / 2f - iconLayoutParams.height / 2f
+                    val targetViewX = targetDrawableCenterX - iconLayoutParams.width / 2f
+                    val targetViewY =
+                        targetDrawableCenterY -
+                            iconLayoutParams.height / 2f -
+                            initialIconScale * drawableOffsetYFromViewCenter
                     iconDataList.add(
                         IconAnimationData(
                             icon = currentIcon,
                             iconDelay = iconDelay,
                             itemsInPreview = itemsInPreview,
-                            xDistance = iconPosX - iconLayoutParams.x,
-                            yDistance = iconPosY - iconLayoutParams.y,
+                            xDistance = targetViewX - iconLayoutParams.x,
+                            yDistance = targetViewY - iconLayoutParams.y,
                             initialIconScale = initialIconScale,
                             isOpening = isOpening,
                         )

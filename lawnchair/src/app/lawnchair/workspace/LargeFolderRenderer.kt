@@ -29,12 +29,10 @@ object LargeFolderRenderer {
 
     private val drawableCache = WeakHashMap<ItemInfo, CachedIconDrawable>()
     private val cardRectF = RectF()
-    private val clusterRectF = RectF()
     private val itemRect = Rect()
 
     private val cardPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
-    private val clusterBgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val pressOverlayPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
         color = Color.argb(26, 255, 255, 255)
@@ -124,7 +122,6 @@ object LargeFolderRenderer {
                 contents = contents,
                 startIndex = layout.directLaunchCount,
                 slot = clusterSlot,
-                isLight = isLight,
                 canvas = canvas,
             )
         }
@@ -135,14 +132,8 @@ object LargeFolderRenderer {
         contents: List<ItemInfo>,
         startIndex: Int,
         slot: LargeFolderPreviewLayout.SlotGeometry,
-        isLight: Boolean,
         canvas: Canvas,
     ) {
-        slot.bounds.toRectF(clusterRectF)
-        clusterBgPaint.color = if (isLight) Color.argb(28, 0, 0, 0) else Color.argb(36, 255, 255, 255)
-        val radius = slot.bounds.width * 0.24f
-        canvas.drawRoundRect(clusterRectF, radius, radius, clusterBgPaint)
-
         val maxMini = min(slot.miniSlots.size, contents.size - startIndex)
         for (offset in 0 until maxMini) {
             slot.miniSlots[offset].toRect(itemRect)
