@@ -269,10 +269,13 @@ class LawnchairLauncher : QuickstepLauncher() {
             }
         }
 
+        val hasGnc = intent != null &&
+            Intent.ACTION_MAIN == intent.action &&
+            GestureNavContract.canBuildFromIntent(intent)
+
         super.onNewIntent(intent)
 
         if (intent != null && Intent.ACTION_MAIN == intent.action) {
-            val hasGnc = GestureNavContract.canBuildFromIntent(intent)
             homeRevealController.onHomeNewIntent(hasGnc)
         }
     }

@@ -51,6 +51,11 @@ class LawnchairFloatingSurfaceView @JvmOverloads constructor(
     private val mIconBounds = Rect()
     private val mPicture = Picture()
     private val mRemoveViewRunnable = Runnable { removeViewFromParentAndRecycle() }
+    private val mAutoCloseRunnable = Runnable {
+        if (mIsOpen) {
+            close(false)
+        }
+    }
 
     private val mSurfaceView: SurfaceView = SurfaceView(context)
 
@@ -68,6 +73,7 @@ class LawnchairFloatingSurfaceView @JvmOverloads constructor(
     }
 
     override fun handleClose(animate: Boolean) {
+        Executors.MAIN_EXECUTOR.handler.removeCallbacks(mAutoCloseRunnable)
         setCurrentIconVisible(true)
         mContract = null
         mIcon = null
@@ -92,22 +98,30 @@ class LawnchairFloatingSurfaceView @JvmOverloads constructor(
         if (currentParent != null) {
             currentParent.removeView(this)
         }
-        if (parent == null) {
+        if (parent == null && !mIsOpen) {
             mLauncher.viewCache.recycleView(R.layout.floating_surface_view, this)
         }
     }
 
     private fun removeViewImmediate() {
+        Executors.MAIN_EXECUTOR.handler.removeCallbacks(mAutoCloseRunnable)
         Executors.MAIN_EXECUTOR.handler.removeCallbacks(mRemoveViewRunnable)
-        val currentParent = parent as? ViewGroup
-        currentParent?.removeView(this)
+        removeViewFromParentAndRecycle()
     }
 
     override fun isOfType(type: Int): Boolean {
         return (type and TYPE_ICON_SURFACE) != 0
     }
 
+    override fun canInterceptEventsInSystemGestureRegion(): Boolean = true
+
     override fun onControllerInterceptTouchEvent(ev: MotionEvent?): Boolean {
+        close(false)
+        removeViewImmediate()
+        return false
+    }
+
+    override fun onTouchEvent(ev: MotionEvent): Boolean {
         close(false)
         removeViewImmediate()
         return false
@@ -116,10 +130,13 @@ class LawnchairFloatingSurfaceView @JvmOverloads constructor(
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         viewTreeObserver.addOnGlobalLayoutListener(this)
+        Executors.MAIN_EXECUTOR.handler.removeCallbacks(mAutoCloseRunnable)
+        Executors.MAIN_EXECUTOR.handler.postDelayed(mAutoCloseRunnable, AUTO_CLOSE_TIMEOUT_MS)
         updateIconLocation()
     }
 
     override fun onDetachedFromWindow() {
+        Executors.MAIN_EXECUTOR.handler.removeCallbacks(mAutoCloseRunnable)
         viewTreeObserver.removeOnGlobalLayoutListener(this)
         setCurrentIconVisible(true)
         super.onDetachedFromWindow()
@@ -284,6 +301,7 @@ class LawnchairFloatingSurfaceView @JvmOverloads constructor(
 
     companion object {
         private const val TAG = "LawnchairFloatingSurface"
+        private const val AUTO_CLOSE_TIMEOUT_MS = 750L
 
         /**
          * Shows the surfaceView for the provided [GestureNavContract].

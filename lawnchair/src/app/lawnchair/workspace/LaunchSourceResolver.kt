@@ -166,14 +166,22 @@ object LaunchSourceResolver {
             outRect.setEmpty()
             return false
         }
-        val scale = FloatArray(1)
+        var parent: ViewParent? = v.parent
+        while (parent != null && parent !== launcher.dragLayer) {
+            parent = parent.parent
+        }
+        if (parent !== launcher.dragLayer) {
+            outRect.setEmpty()
+            return false
+        }
+        val points = FloatArray(4)
         val ignoreTransform = !isOpening
         Utilities.getBoundsForViewInDragLayer(
             launcher.dragLayer,
             v,
             outViewBounds,
             ignoreTransform,
-            scale,
+            points,
             outRect,
         )
         return !outRect.isEmpty
