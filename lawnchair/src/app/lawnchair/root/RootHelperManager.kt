@@ -30,6 +30,9 @@ import kotlinx.coroutines.withTimeoutOrNull
 class RootHelperManager(private val context: Context) {
     private val scope = MainScope() + CoroutineName("RootHelperManager")
     private val prefs = PreferenceManager.getInstance(context)
+    private val serviceLock = Any()
+
+    @Volatile
     private var rootHelperDeferred: Deferred<IRootHelper>? = null
 
     suspend fun isAvailable(): Boolean = withContext(Dispatchers.IO) {
@@ -146,18 +149,30 @@ class RootHelperManager(private val context: Context) {
 
         if (!isAvailable()) throw RootNotAvailableException()
 
-        val existing = rootHelperDeferred
-        val deferred = if (existing != null && !existing.isCancelled) {
-            existing
-        } else {
-            scope.async {
-                bindImpl { rootHelperDeferred = null }
-            }.also { rootHelperDeferred = it }
+        val deferred = synchronized(serviceLock) {
+            val existing = rootHelperDeferred
+            if (existing != null && !existing.isCancelled && !existing.isCompleted) {
+                existing
+            } else if (existing != null && existing.isCompleted && !existing.isCancelled) {
+                existing
+            } else {
+                scope.async {
+                    bindImpl {
+                        synchronized(serviceLock) {
+                            rootHelperDeferred = null
+                        }
+                    }
+                }.also { rootHelperDeferred = it }
+            }
         }
         return withTimeoutOrNull(4500L) {
             deferred.await()
         } ?: run {
-            rootHelperDeferred = null
+            synchronized(serviceLock) {
+                if (rootHelperDeferred === deferred) {
+                    rootHelperDeferred = null
+                }
+            }
             throw RootNotAvailableException()
         }
     }

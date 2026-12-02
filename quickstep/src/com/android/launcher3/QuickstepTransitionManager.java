@@ -353,7 +353,7 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
             }
         });
 
-        RemoteAnimationRunnerCompat runner = createAppLaunchRunner(v, onEndCallback);
+        RemoteAnimationRunnerCompat runner = createAppLaunchRunner(v, itemInfo, onEndCallback);
 
         // Note that this duration is a guess as we do not know if the animation will be a
         // recents launch or not for sure until we know the opening app targets.
@@ -395,8 +395,9 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
      * {@link QuickstepTransitionManager#mAppLaunchRunner} is updated as a by-product of this
      * method.
      */
-    private RemoteAnimationRunnerCompat createAppLaunchRunner(View v, RunnableList onEndCallback) {
-        ItemInfo tag = (ItemInfo) v.getTag();
+    private RemoteAnimationRunnerCompat createAppLaunchRunner(
+            View v, @Nullable ItemInfo itemInfo, RunnableList onEndCallback) {
+        ItemInfo tag = itemInfo != null ? itemInfo : (v != null ? (ItemInfo) v.getTag() : null);
         ContainerAnimationRunner containerRunner = null;
         if (tag != null && tag.shouldUseBackgroundAnimation()) {
             containerRunner = ContainerAnimationRunner.fromView(
@@ -405,7 +406,7 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
         }
 
         mAppLaunchRunner = containerRunner != null
-                ? containerRunner : new AppLaunchAnimationRunner(v, onEndCallback);
+                ? containerRunner : new AppLaunchAnimationRunner(v, tag, onEndCallback);
         return new LauncherAnimationRunner(
                 mHandler, mAppLaunchRunner, true /* startAtFrontOfQueue */);
     }
@@ -465,6 +466,7 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
      * @param launcherClosing true if launcher is closing
      */
     private void composeIconLaunchAnimator(@NonNull AnimatorSet anim, @NonNull View v,
+            @Nullable ItemInfo itemInfo,
             @NonNull RemoteAnimationTarget[] appTargets,
             @NonNull RemoteAnimationTarget[] wallpaperTargets,
             @NonNull RemoteAnimationTarget[] nonAppTargets,
@@ -476,7 +478,7 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
         // Note: the targetBounds are relative to the launcher
         int startDelay = getSingleFrameMs(mLauncher);
         Animator windowAnimator = getOpeningWindowAnimators(
-                v, appTargets, wallpaperTargets, nonAppTargets, launcherClosing);
+                v, itemInfo, appTargets, wallpaperTargets, nonAppTargets, launcherClosing);
         windowAnimator.setStartDelay(startDelay);
         anim.play(windowAnimator);
         if (launcherClosing) {
@@ -705,6 +707,7 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
      * @return Animator that controls the window of the opening targets from app icons.
      */
     private Animator getOpeningWindowAnimators(View v,
+            @Nullable ItemInfo itemInfo,
             RemoteAnimationTarget[] appTargets,
             RemoteAnimationTarget[] wallpaperTargets,
             RemoteAnimationTarget[] nonAppTargets,
@@ -725,7 +728,7 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
         boolean appTargetsAreTranslucent = areAllTargetsTranslucent(appTargets);
 
         RectF launcherIconBounds = new RectF();
-        FloatingIconView floatingView = getFloatingIconView(mLauncher, v,
+        FloatingIconView floatingView = getFloatingIconView(mLauncher, v, itemInfo,
                 (mLauncher.getTaskbarUIController() == null || !isTransientTaskbar(mLauncher))
                         ? null
                         : mLauncher.getTaskbarUIController().findMatchingView(v),
@@ -1374,6 +1377,35 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
         return rotationChange;
     }
 
+    @Nullable
+    private ItemInfo resolveClosingFolderItem(
+            @Nullable RemoteAnimationTarget runningTaskTarget, View launcherView) {
+        if (!(launcherView instanceof com.android.launcher3.folder.FolderIcon folderIcon)
+                || runningTaskTarget == null || runningTaskTarget.taskInfo == null) {
+            return null;
+        }
+        final ComponentName[] taskInfoActivities = new ComponentName[]{
+                runningTaskTarget.taskInfo.baseActivity,
+                runningTaskTarget.taskInfo.origActivity,
+                runningTaskTarget.taskInfo.realActivity,
+                runningTaskTarget.taskInfo.topActivity};
+        String packageName = null;
+        for (ComponentName component : taskInfoActivities) {
+            if (component != null && component.getPackageName() != null) {
+                packageName = component.getPackageName();
+                break;
+            }
+        }
+        List<IBinder> launchCookies = runningTaskTarget.taskInfo.launchCookies == null
+                ? Collections.EMPTY_LIST
+                : runningTaskTarget.taskInfo.launchCookies;
+        return app.lawnchair.workspace.LaunchSourceResolver.findClosingItemInFolder(
+                folderIcon,
+                StableViewInfo.fromLaunchCookies(launchCookies),
+                packageName,
+                UserHandle.of(runningTaskTarget.taskInfo.userId));
+    }
+
     /**
      * Returns view on launcher that corresponds to the closing app in the list of app targets
      */
@@ -1474,7 +1506,8 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
                     isTransluscent, fallbackBackgroundColor);
         } else if (launcherView != null && !RemoveAnimationSettingsTracker.INSTANCE.get(
                 mLauncher).isRemoveAnimationEnabled()) {
-            floatingIconView = getFloatingIconView(mLauncher, launcherView, null,
+            ItemInfo closingFolderItem = resolveClosingFolderItem(runningTaskTarget, launcherView);
+            floatingIconView = getFloatingIconView(mLauncher, launcherView, closingFolderItem, null,
                     mLauncher.getTaskbarUIController() == null
                             ? null
                             : mLauncher.getTaskbarUIController().findMatchingView(launcherView),
@@ -1951,10 +1984,12 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
     private class AppLaunchAnimationRunner implements RemoteAnimationFactory {
 
         private final View mV;
+        private final @Nullable ItemInfo mItemInfo;
         private final RunnableList mOnEndCallback;
 
-        AppLaunchAnimationRunner(View v, RunnableList onEndCallback) {
+        AppLaunchAnimationRunner(View v, @Nullable ItemInfo itemInfo, RunnableList onEndCallback) {
             mV = v;
+            mItemInfo = itemInfo;
             mOnEndCallback = onEndCallback;
         }
 
@@ -1983,8 +2018,8 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
                         anim, Cuj.CUJ_LAUNCHER_APP_LAUNCH_FROM_RECENTS);
                 skipFirstFrame = true;
             } else {
-                composeIconLaunchAnimator(anim, mV, appTargets, wallpaperTargets, nonAppTargets,
-                        launcherClosing);
+                composeIconLaunchAnimator(anim, mV, mItemInfo, appTargets, wallpaperTargets,
+                        nonAppTargets, launcherClosing);
                 addCujInstrumentation(anim, Cuj.CUJ_LAUNCHER_APP_LAUNCH_FROM_ICON);
                 skipFirstFrame = false;
             }

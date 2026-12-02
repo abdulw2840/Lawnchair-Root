@@ -200,7 +200,9 @@ object LargeFolderRenderer {
         val contents = folderInfo.getContents()
         if (contents.isEmpty()) return
 
+        val hiddenSlotIndex = folderIcon.hiddenDirectSlotIndex
         for (i in 0 until layout.directLaunchCount) {
+            if (i == hiddenSlotIndex) continue
             layout.slots[i].bounds.toRect(itemRect)
             drawItemIcon(folderIcon, contents[i], itemRect, canvas)
         }

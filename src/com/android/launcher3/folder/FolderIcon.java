@@ -140,6 +140,7 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
     private Rect mTouchArea = new Rect();
     private float mLastTouchX = -1f;
     private float mLastTouchY = -1f;
+    private int mHiddenDirectSlotIndex = -1;
 
     private float mScaleForReorderBounce = 1f;
 
@@ -799,6 +800,33 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
         }
         return app.lawnchair.workspace.LargeFolderRenderer.hitTestDirectItem(
                 this, mLastTouchX, mLastTouchY);
+    }
+
+    public void setHiddenDirectSlotItem(@Nullable ItemInfo item) {
+        int nextIndex = item == null
+                ? -1
+                : app.lawnchair.workspace.LaunchSourceResolver.findDirectSlotIndexForItem(this, item);
+        if (mHiddenDirectSlotIndex != nextIndex) {
+            mHiddenDirectSlotIndex = nextIndex;
+            invalidate();
+        }
+    }
+
+    public void clearHiddenDirectSlotItem() {
+        if (mHiddenDirectSlotIndex != -1) {
+            mHiddenDirectSlotIndex = -1;
+            invalidate();
+        }
+    }
+
+    public int getHiddenDirectSlotIndex() {
+        return mHiddenDirectSlotIndex;
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        clearHiddenDirectSlotItem();
+        super.onDetachedFromWindow();
     }
 
     /**

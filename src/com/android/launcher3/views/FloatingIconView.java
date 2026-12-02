@@ -101,6 +101,8 @@ public class FloatingIconView extends FrameLayout implements
     private @Nullable View mFadeOutView;
 
     private View mOriginalIcon;
+    private @Nullable ItemInfo mTargetItemInfo;
+    private boolean mUseFolderSlotVisibilityOnly;
     private RectF mPositionOut;
     private Runnable mOnTargetChangeRunnable;
 
@@ -208,7 +210,7 @@ public class FloatingIconView extends FrameLayout implements
      * @param positionOut Rect that will hold the size and position of v.
      */
     private void matchPositionOf(Launcher launcher, View v, boolean isOpening, RectF positionOut) {
-        getLocationBoundsForView(launcher, v, isOpening, positionOut);
+        getLocationBoundsForView(launcher, v, mTargetItemInfo, isOpening, positionOut, new Rect());
         final InsettableFrameLayout.LayoutParams lp = new InsettableFrameLayout.LayoutParams(
                 Math.round(positionOut.width()),
                 Math.round(positionOut.height()));
@@ -251,6 +253,23 @@ public class FloatingIconView extends FrameLayout implements
      */
     public static void getLocationBoundsForView(Launcher launcher, View v, boolean isOpening,
                                                 RectF outRect, Rect outViewBounds) {
+        getLocationBoundsForView(launcher, v, null, isOpening, outRect, outViewBounds);
+    }
+
+    /**
+     * Gets the location bounds of a view (and optional folder child item) in DragLayer coordinates.
+     * - For DeepShortcutView, we return the bounds of the icon view.
+     * - For BubbleTextView, we return the icon bounds.
+     * - For 2x2 Large FolderIcon with itemInfo, we return the exact slot bounds.
+     */
+    public static void getLocationBoundsForView(Launcher launcher, View v,
+                                                @Nullable ItemInfo itemInfo, boolean isOpening,
+                                                RectF outRect, Rect outViewBounds) {
+        if (v instanceof FolderIcon && itemInfo != null
+                && app.lawnchair.workspace.LaunchSourceResolver.resolveBoundsInDragLayer(
+                        launcher, v, itemInfo, isOpening, outRect, outViewBounds)) {
+            return;
+        }
         boolean ignoreTransform = !isOpening;
         if (v instanceof DeepShortcutView dsv) {
             v = dsv.getIconView();
@@ -536,7 +555,8 @@ public class FloatingIconView extends FrameLayout implements
     @Override
     public void onGlobalLayout() {
         if (mOriginalIcon != null && mOriginalIcon.isAttachedToWindow() && mPositionOut != null) {
-            getLocationBoundsForView(mLauncher, mOriginalIcon, mIsOpening, sTmpRectF);
+            getLocationBoundsForView(
+                    mLauncher, mOriginalIcon, mTargetItemInfo, mIsOpening, sTmpRectF, new Rect());
             sTmpRectF.offset(0, mIconOffsetY);
             if (!sTmpRectF.equals(mPositionOut)) {
                 updatePosition(sTmpRectF, (InsettableFrameLayout.LayoutParams) getLayoutParams());
@@ -557,7 +577,7 @@ public class FloatingIconView extends FrameLayout implements
     @UiThread
     public static IconLoadResult fetchIcon(Launcher l, View v, ItemInfo info, boolean isOpening) {
         RectF position = new RectF();
-        getLocationBoundsForView(l, v, isOpening, position);
+        getLocationBoundsForView(l, v, info, isOpening, position, new Rect());
 
         final FastBitmapDrawable btvIcon;
         final Supplier<Drawable> btvDrawableSupplier;
@@ -614,27 +634,48 @@ public class FloatingIconView extends FrameLayout implements
     public static FloatingIconView getFloatingIconView(Launcher launcher, View originalView,
                                                        @Nullable View visibilitySyncView, @Nullable View fadeOutView, boolean hideOriginal,
                                                        RectF positionOut, boolean isOpening) {
+        ItemInfo defaultItem = originalView.getTag() instanceof ItemInfo info ? info : null;
+        return getFloatingIconView(launcher, originalView, defaultItem, visibilitySyncView,
+                fadeOutView, hideOriginal, positionOut, isOpening);
+    }
+
+    /**
+     * Creates a floating icon view for {@code originalView} with an optional resolved
+     * {@code targetItemInfo} (used when launching or returning to a specific item inside a folder).
+     */
+    public static FloatingIconView getFloatingIconView(Launcher launcher, View originalView,
+                                                       @Nullable ItemInfo targetItemInfo,
+                                                       @Nullable View visibilitySyncView, @Nullable View fadeOutView, boolean hideOriginal,
+                                                       RectF positionOut, boolean isOpening) {
         final DragLayer dragLayer = launcher.getDragLayer();
         ViewGroup parent = (ViewGroup) dragLayer.getParent();
         FloatingIconView view = launcher.getViewCache().getView(R.layout.floating_icon_view,
                 launcher, parent);
         view.recycle();
 
+        ItemInfo resolvedItem = targetItemInfo != null
+                ? targetItemInfo
+                : (originalView.getTag() instanceof ItemInfo info ? info : null);
+        boolean isFolderItemOrigin = originalView instanceof FolderIcon
+                && resolvedItem != null
+                && resolvedItem != originalView.getTag();
+
         // Init properties before getting the drawable.
         view.mIsOpening = isOpening;
         view.mOriginalIcon = originalView;
+        view.mTargetItemInfo = resolvedItem;
+        view.mUseFolderSlotVisibilityOnly = isFolderItemOrigin;
         view.mMatchVisibilityView = visibilitySyncView;
         view.mFadeOutView = fadeOutView;
         view.mPositionOut = positionOut;
 
         // Get the drawable on the background thread
-        boolean shouldLoadIcon = originalView.getTag() instanceof ItemInfo && hideOriginal;
+        boolean shouldLoadIcon = resolvedItem != null && hideOriginal;
         if (shouldLoadIcon) {
-            if (sIconLoadResult != null && sIconLoadResult.itemInfo == originalView.getTag()) {
+            if (sIconLoadResult != null && sIconLoadResult.itemInfo == resolvedItem) {
                 view.mIconLoadResult = sIconLoadResult;
             } else {
-                view.mIconLoadResult = fetchIcon(launcher, originalView,
-                        (ItemInfo) originalView.getTag(), isOpening);
+                view.mIconLoadResult = fetchIcon(launcher, originalView, resolvedItem, isOpening);
             }
             view.setOriginalDrawableBackground(view.mIconLoadResult.btvDrawable);
         }
@@ -681,7 +722,11 @@ public class FloatingIconView extends FrameLayout implements
 
     private void updateViewsVisibility(boolean isVisible) {
         if (mOriginalIcon != null) {
-            setPropertiesVisible(mOriginalIcon, isVisible);
+            if (mUseFolderSlotVisibilityOnly && mOriginalIcon instanceof FolderIcon folderIcon) {
+                folderIcon.setHiddenDirectSlotItem(isVisible ? null : mTargetItemInfo);
+            } else {
+                setPropertiesVisible(mOriginalIcon, isVisible);
+            }
         }
         if (mMatchVisibilityView != null) {
             setPropertiesVisible(mMatchVisibilityView, isVisible);
@@ -710,7 +755,12 @@ public class FloatingIconView extends FrameLayout implements
         mIsOpening = false;
         mPositionOut = null;
         mListenerView.setListener(null);
+        if (mUseFolderSlotVisibilityOnly && mOriginalIcon instanceof FolderIcon folderIcon) {
+            folderIcon.clearHiddenDirectSlotItem();
+        }
         mOriginalIcon = null;
+        mTargetItemInfo = null;
+        mUseFolderSlotVisibilityOnly = false;
         mOnTargetChangeRunnable = null;
         mBadge = null;
         sRecycledFetchIconId = sFetchIconId;

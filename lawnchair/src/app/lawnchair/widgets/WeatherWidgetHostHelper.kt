@@ -29,12 +29,19 @@ object WeatherWidgetHostHelper {
 
     @JvmStatic
     fun attachToHostView(hostView: ViewGroup, monochrome: Boolean) {
-        val existing = if (hostView.childCount == 1) hostView.getChildAt(0) as? WeatherPillView else null
+        var existing: WeatherPillView? = null
+        for (i in hostView.childCount - 1 downTo 0) {
+            val child = hostView.getChildAt(i)
+            if (existing == null && child is WeatherPillView) {
+                existing = child
+            } else {
+                hostView.removeViewAt(i)
+            }
+        }
         if (existing != null) {
             existing.setMonochrome(monochrome)
             return
         }
-        hostView.removeAllViews()
         hostView.addView(
             WeatherPillView(hostView.context).apply { setMonochrome(monochrome) },
             ViewGroup.LayoutParams(MATCH_PARENT, MATCH_PARENT),

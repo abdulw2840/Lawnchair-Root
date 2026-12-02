@@ -134,13 +134,26 @@ public class LauncherSwipeHandlerV2 extends AbsSwipeUpHandler<
             return createWidgetHomeAnimationFactory((LauncherAppWidgetHostView) workspaceView,
                     isTargetTranslucent, runningTaskTarget);
         }
-        return createIconHomeAnimationFactory(workspaceView, targetTaskView);
+        Task firstTask = sourceTaskView != null ? sourceTaskView.getFirstTask() : null;
+        ItemInfo resolvedFolderItem = null;
+        if (workspaceView instanceof com.android.launcher3.folder.FolderIcon folderIcon
+                && firstTask != null && firstTask.key.getComponent() != null) {
+            List<IBinder> cookies = targetTaskView == null ? launchCookies : Collections.emptyList();
+            resolvedFolderItem = app.lawnchair.workspace.LaunchSourceResolver.findClosingItemInFolder(
+                    folderIcon,
+                    StableViewInfo.fromLaunchCookies(cookies),
+                    firstTask.key.getComponent().getPackageName(),
+                    UserHandle.of(firstTask.key.userId));
+        }
+        return createIconHomeAnimationFactory(workspaceView, targetTaskView, resolvedFolderItem);
     }
 
     private HomeAnimationFactory createIconHomeAnimationFactory(
-            View workspaceView, @Nullable TaskView targetTaskView) {
+            View workspaceView, @Nullable TaskView targetTaskView,
+            @Nullable ItemInfo targetItemInfo) {
         RectF iconLocation = new RectF();
-        FloatingIconView floatingIconView = getFloatingIconView(mContainer, workspaceView, null,
+        FloatingIconView floatingIconView = getFloatingIconView(mContainer, workspaceView,
+                targetItemInfo,
                 mContainer.getTaskbarUIController() == null
                         ? null
                         : mContainer.getTaskbarUIController().findMatchingView(workspaceView),

@@ -20,12 +20,13 @@ import android.animation.AnimatorSet
 import android.app.ActivityOptions
 import android.content.Context
 import android.content.Intent
+import android.graphics.Rect
 import android.graphics.RectF
-import android.graphics.drawable.Drawable
 import android.os.Build
 import android.os.Bundle
 import android.util.Pair
 import android.view.Display
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewTreeObserver
 import android.window.SplashScreen
@@ -55,9 +56,10 @@ import app.lawnchair.util.isDefaultLauncher
 import app.lawnchair.util.unsafeLazy
 import app.lawnchair.views.LawnchairFloatingSurfaceView
 import app.lawnchair.wallpaper.WallpaperManagerCompat
+import app.lawnchair.workspace.HomeRevealController
+import app.lawnchair.workspace.LaunchSourceResolver
 import com.android.launcher3.AbstractFloatingView
 import com.android.launcher3.BaseActivity
-import com.android.launcher3.BubbleTextView
 import com.android.launcher3.GestureNavContract
 import com.android.launcher3.LauncherAppState
 import com.android.launcher3.LauncherSettings.Favorites.CONTAINER_ALL_APPS_PREDICTION
@@ -162,10 +164,12 @@ class LawnchairLauncher : QuickstepLauncher() {
     private var hasBackGesture = false
 
     val gestureController by unsafeLazy { GestureController(this) }
+    private val homeRevealController by lazy(LazyThreadSafetyMode.NONE) { HomeRevealController(this) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         layoutInflater.factory2 = LawnchairLayoutFactory(this)
         super.onCreate(savedInstanceState)
+        homeRevealController.register()
 
         prefs.launcherTheme.subscribeChanges(this, ::updateTheme)
         prefs.feedProvider.subscribeChanges(this, defaultOverlay::reconnect)
@@ -273,6 +277,18 @@ class LawnchairLauncher : QuickstepLauncher() {
         }
 
         super.onNewIntent(intent)
+
+        if (intent != null && Intent.ACTION_MAIN == intent.action) {
+            val hasGnc = GestureNavContract.canBuildFromIntent(intent)
+            homeRevealController.onHomeNewIntent(hasGnc)
+        }
+    }
+
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
+            homeRevealController.cancelActiveReveal(restoreImmediately = true)
+        }
+        return super.dispatchTouchEvent(ev)
     }
 
     override fun collectStateHandlers(out: MutableList<StateHandler<LauncherState>>) {
@@ -445,44 +461,55 @@ class LawnchairLauncher : QuickstepLauncher() {
     }
 
     override fun getActivityLaunchOptions(v: View?, item: ItemInfo?): ActivityOptionsWrapper {
-        return runCatching {
-            super.getActivityLaunchOptions(v, item)
-        }.getOrElse {
-            getActivityLaunchOptionsDefault(v)
-        }
-    }
-
-    private fun getActivityLaunchOptionsDefault(v: View?): ActivityOptionsWrapper {
-        var left = 0
-        var top = 0
-        var width = v!!.measuredWidth
-        var height = v.measuredHeight
-        if (v is BubbleTextView) {
-            // Launch from center of icon, not entire view
-            val icon: Drawable? = v.icon
-            if (icon != null) {
-                val bounds = icon.bounds
-                left = (width - bounds.width()) / 2
-                top = v.paddingTop
-                width = bounds.width()
-                height = bounds.height()
+        if (LawnchairApp.isRecentsEnabled && v != null) {
+            runCatching {
+                return super.getActivityLaunchOptions(v, item)
             }
         }
-        val options = Utilities.allowBGLaunch(
+        return getActivityLaunchOptionsDefault(v, item)
+    }
+
+    private fun getActivityLaunchOptionsDefault(v: View?, item: ItemInfo?): ActivityOptionsWrapper {
+        if (v == null || !v.isAttachedToWindow) {
+            val style = if (Utilities.ATLEAST_T) {
+                SplashScreen.SPLASH_SCREEN_STYLE_ICON
+            } else {
+                0
+            }
+            return makeDefaultActivityOptions(style)
+        }
+
+        val sourceRect = Rect()
+        val hasBounds = LaunchSourceResolver.resolveSourceRectInView(v, item, sourceRect)
+        val rawOptions = if (hasBounds && !sourceRect.isEmpty) {
             ActivityOptions.makeClipRevealAnimation(
                 v,
-                left,
-                top,
-                width,
-                height,
-            ),
-        )
+                sourceRect.left,
+                sourceRect.top,
+                sourceRect.width(),
+                sourceRect.height(),
+            )
+        } else {
+            ActivityOptions.makeScaleUpAnimation(
+                v,
+                0,
+                0,
+                v.width.coerceAtLeast(1),
+                v.height.coerceAtLeast(1),
+            )
+        }
+        val options = Utilities.allowBGLaunch(rawOptions)
         if (Utilities.ATLEAST_T) {
             options.splashScreenStyle = SplashScreen.SPLASH_SCREEN_STYLE_ICON
         }
-        options.launchDisplayId = if (v.display != null) v.display.displayId else Display.DEFAULT_DISPLAY
+        options.launchDisplayId = v.display?.displayId ?: Display.DEFAULT_DISPLAY
         val callback = RunnableList()
         return ActivityOptionsWrapper(options, callback)
+    }
+
+    override fun onPause() {
+        homeRevealController.onActivityPaused()
+        super.onPause()
     }
 
     override fun onResume() {
@@ -498,6 +525,7 @@ class LawnchairLauncher : QuickstepLauncher() {
         restartIfPending()
         refreshPredictionContainersFromModel()
         RootHelperManager.INSTANCE.get(this).enforceHiddenPackages(this)
+        homeRevealController.onActivityResumed()
 
         dragLayer.viewTreeObserver.addOnDrawListener(
             object : ViewTreeObserver.OnDrawListener {
@@ -519,12 +547,19 @@ class LawnchairLauncher : QuickstepLauncher() {
         )
     }
 
+    override fun onStateSetStart(state: LauncherState) {
+        super.onStateSetStart(state)
+        homeRevealController.onStateChanged(state)
+    }
+
     override fun onStateSetEnd(state: LauncherState) {
         super.onStateSetEnd(state)
+        homeRevealController.onStateChanged(state)
         refreshPredictionContainersFromModel()
     }
 
     override fun onDestroy() {
+        homeRevealController.unregister()
         super.onDestroy()
         // Only actually closes if required, safe to call if not enabled
         SmartspacerClient.close()

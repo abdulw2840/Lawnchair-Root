@@ -3,6 +3,7 @@ package app.lawnchair.workspace
 import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
+import android.os.Looper
 import android.view.animation.DecelerateInterpolator
 import android.widget.Toast
 import app.lawnchair.LawnchairLauncher
@@ -27,6 +28,9 @@ object FolderResizeController {
         folderIcon: FolderIcon,
         targetMode: FolderSizeMode,
     ): Boolean {
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            return false
+        }
         val info = folderIcon.mInfo ?: return false
         val container = folderIcon.parent ?: return false
         val cellLayout = container.parent as? CellLayout ?: return false
@@ -59,6 +63,7 @@ object FolderResizeController {
 
             is FolderResizePlanner.PlanResult.Success -> {
                 activeFolderIds.add(info.id)
+                var handedOffToAnimator = false
                 try {
                     // Cancel any in-flight resize transition before modifying geometry.
                     activeAnimators.remove(folderIcon)?.cancel()
@@ -90,17 +95,33 @@ object FolderResizeController {
                     cellLayout.requestLayout()
                     folderIcon.invalidate()
 
-                    // Step 8: Smooth interruptible transition (no DB calls in callbacks).
-                    animateResizeTransition(folderIcon)
+                    // Step 8: Smooth interruptible transition keeping transaction lock until settle.
+                    handedOffToAnimator = animateResizeTransition(folderIcon) {
+                        activeFolderIds.remove(info.id)
+                    }
                     return true
+                } catch (t: Throwable) {
+                    // Roll back UI occupancy snapshot if transaction throws mid-rebind.
+                    cellLayout.markCellsAsUnoccupiedForView(folderIcon)
+                    lp.cellX = request.origCellX
+                    lp.cellY = request.origCellY
+                    lp.cellHSpan = request.origSpanX
+                    lp.cellVSpan = request.origSpanY
+                    cellLayout.markCellsAsOccupiedForView(folderIcon)
+                    throw t
                 } finally {
-                    activeFolderIds.remove(info.id)
+                    if (!handedOffToAnimator) {
+                        activeFolderIds.remove(info.id)
+                    }
                 }
             }
         }
     }
 
-    private fun animateResizeTransition(folderIcon: FolderIcon) {
+    private fun animateResizeTransition(
+        folderIcon: FolderIcon,
+        onSettled: () -> Unit,
+    ): Boolean {
         activeAnimators.remove(folderIcon)?.cancel()
         folderIcon.pivotX = folderIcon.width / 2f
         folderIcon.pivotY = folderIcon.height / 2f
@@ -114,21 +135,25 @@ object FolderResizeController {
             }
             addListener(
                 object : AnimatorListenerAdapter() {
-                    override fun onAnimationCancel(animation: Animator) {
+                    private var settled = false
+
+                    private fun finish() {
+                        if (settled) return
+                        settled = true
                         folderIcon.scaleX = 1f
                         folderIcon.scaleY = 1f
                         activeAnimators.remove(folderIcon)
+                        onSettled()
                     }
 
-                    override fun onAnimationEnd(animation: Animator) {
-                        folderIcon.scaleX = 1f
-                        folderIcon.scaleY = 1f
-                        activeAnimators.remove(folderIcon)
-                    }
+                    override fun onAnimationCancel(animation: Animator) = finish()
+
+                    override fun onAnimationEnd(animation: Animator) = finish()
                 },
             )
             start()
         }
         activeAnimators[folderIcon] = animator
+        return true
     }
 }
