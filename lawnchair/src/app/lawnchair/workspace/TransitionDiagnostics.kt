@@ -37,10 +37,13 @@ object TransitionDiagnostics {
         val sourceDesc = when (source) {
             is LaunchSourceResolver.LaunchSource.LargeFolderSlot ->
                 "LargeFolderSlot(idx=${source.slotIndex},direct=${source.isDirectSlot},pkg=${source.item.targetPackage})"
+
             is LaunchSourceResolver.LaunchSource.FolderChild ->
                 "FolderChild(pkg=${source.item?.targetPackage})"
+
             is LaunchSourceResolver.LaunchSource.WorkspaceIcon ->
                 "WorkspaceIcon(pkg=${source.item?.targetPackage})"
+
             null -> if (isNullView) "NullView" else "Unknown"
         }
         Log.d(

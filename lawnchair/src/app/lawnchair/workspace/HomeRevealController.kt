@@ -106,7 +106,7 @@ class HomeRevealController(
         val km = launcher.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
         if (km?.isKeyguardLocked == true) return
         if (launcher.workspace?.isOverlayShown == true) return
-        if (launcher.stateManager.currentAnimation != null) return
+        if (launcher.stateManager.isInTransition) return
 
         val now = SystemClock.uptimeMillis()
         val hasRecentUnlock = pendingUnlockRevealAtMs > 0L &&
@@ -209,7 +209,7 @@ class HomeRevealController(
     private fun recoverStuckHomeVisibilityIfNeeded(trigger: String) {
         if (!launcher.isInState(LauncherState.NORMAL)) return
         if (activeRevealAnimator != null) return
-        if (launcher.stateManager.currentAnimation != null) return
+        if (launcher.stateManager.isInTransition) return
         val activeIconSurface = AbstractFloatingView.getTopOpenViewWithType(
             launcher,
             AbstractFloatingView.TYPE_ICON_SURFACE,
