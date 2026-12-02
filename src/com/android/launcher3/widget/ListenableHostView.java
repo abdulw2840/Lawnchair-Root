@@ -16,10 +16,14 @@
 
 package com.android.launcher3.widget;
 
+import android.appwidget.AppWidgetProviderInfo;
 import android.content.Context;
+import android.view.MotionEvent;
+import android.view.View;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.RemoteViews;
 
+import app.lawnchair.widgets.RingerModeWidgetHostHelper;
 import com.android.launcher3.util.SafeCloseable;
 
 import java.util.Collections;
@@ -29,15 +33,61 @@ import java.util.WeakHashMap;
 public class ListenableHostView extends LauncherAppWidgetHostView {
 
     private Set<Runnable> mUpdateListeners = Collections.EMPTY_SET;
+    private boolean mIsCustomRingerWidget = false;
 
     ListenableHostView(Context context) {
         super(context);
     }
 
     @Override
+    public void setAppWidget(int appWidgetId, AppWidgetProviderInfo info) {
+        mIsCustomRingerWidget = RingerModeWidgetHostHelper.isRingerWidget(getContext(), info);
+        super.setAppWidget(appWidgetId, info);
+        if (mIsCustomRingerWidget) {
+            RingerModeWidgetHostHelper.attachToHostView(this);
+        } else {
+            RingerModeWidgetHostHelper.detachIfPresent(this);
+        }
+    }
+
+    @Override
     public void updateAppWidget(RemoteViews remoteViews) {
+        if (mIsCustomRingerWidget) {
+            RingerModeWidgetHostHelper.attachToHostView(this);
+            mUpdateListeners.forEach(Runnable::run);
+            return;
+        }
         super.updateAppWidget(remoteViews);
         mUpdateListeners.forEach(Runnable::run);
+    }
+
+    @Override
+    protected View getDefaultView() {
+        if (mIsCustomRingerWidget) {
+            return RingerModeWidgetHostHelper.createFallbackView(getContext());
+        }
+        return super.getDefaultView();
+    }
+
+    @Override
+    protected View getErrorView() {
+        if (mIsCustomRingerWidget) {
+            return RingerModeWidgetHostHelper.createFallbackView(getContext());
+        }
+        return super.getErrorView();
+    }
+
+    @Override
+    public boolean onInterceptTouchEvent(MotionEvent ev) {
+        return super.onInterceptTouchEvent(ev);
+    }
+
+    @Override
+    public void requestDisallowInterceptTouchEvent(boolean disallowIntercept) {
+        if (mIsCustomRingerWidget && disallowIntercept) {
+            cancelLongPress();
+        }
+        super.requestDisallowInterceptTouchEvent(disallowIntercept);
     }
 
     @Override

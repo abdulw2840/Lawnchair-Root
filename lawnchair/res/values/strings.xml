@@ -1169,4 +1169,12 @@
     <string name="lawnchair_action_failed">Failed to trigger action</string>
 
     <string name="please_wait">Please wait…</string>
+
+    <!-- Ringer Mode Switcher Widget -->
+    <string name="ringer_mode_widget_label">Ringer mode</string>
+    <string name="ringer_mode_widget_description">Quickly switch between Silent, Vibrate, and Sound</string>
+    <string name="ringer_mode_silent">Silent</string>
+    <string name="ringer_mode_vibrate">Vibrate</string>
+    <string name="ringer_mode_sound">Sound</string>
+    <string name="ringer_mode_dnd_permission_needed">Allow notification policy access or grant root to set Silent mode without Do Not Disturb</string>
 </resources>

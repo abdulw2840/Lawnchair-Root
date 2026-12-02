@@ -46,3 +46,7 @@
 -keep interface com.google.android.libraries.launcherclient.** { *; }
 -keep class amirz.aidlbridge.** { *; }
 -keep interface amirz.aidlbridge.** { *; }
+
+# Preserve root helper IPC service and AIDL bridge in release builds
+-keep class app.lawnchair.root.** { *; }
+-keep interface app.lawnchair.root.** { *; }
