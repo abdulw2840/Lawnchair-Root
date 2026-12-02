@@ -1,6 +1,5 @@
 package app.lawnchair.workspace
 
-import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -12,6 +11,8 @@ import app.lawnchair.preferences2.firstCached
 import app.lawnchair.util.resolveFolderPreviewColor
 import com.android.launcher3.BaseActivity
 import com.android.launcher3.BubbleTextView
+import com.android.launcher3.LauncherAppState
+import com.android.launcher3.LauncherSettings.Favorites.DESKTOP_ICON_FLAG
 import com.android.launcher3.R
 import com.android.launcher3.Utilities
 import com.android.launcher3.folder.FolderIcon
@@ -19,6 +20,7 @@ import com.android.launcher3.icons.FastBitmapDrawable
 import com.android.launcher3.model.data.ItemInfo
 import com.android.launcher3.model.data.ItemInfoWithIcon
 import com.android.launcher3.views.ActivityContext
+import java.util.Collections
 import java.util.WeakHashMap
 import kotlin.math.ceil
 import kotlin.math.max
@@ -36,6 +38,8 @@ object LargeFolderRenderer {
     )
 
     private val drawableCache = WeakHashMap<ItemInfo, CachedIconDrawable>()
+    private val highResPending: MutableSet<ItemInfoWithIcon> =
+        Collections.newSetFromMap(WeakHashMap())
     private val acceptingFolders = WeakHashMap<FolderIcon, Boolean>()
     private val cardRectF = RectF()
     private val itemRect = Rect()
@@ -196,16 +200,15 @@ object LargeFolderRenderer {
         val contents = folderInfo.getContents()
         if (contents.isEmpty()) return
 
-        val context = folderIcon.context
         for (i in 0 until layout.directLaunchCount) {
             layout.slots[i].bounds.toRect(itemRect)
-            drawItemIcon(context, contents[i], itemRect, canvas)
+            drawItemIcon(folderIcon, contents[i], itemRect, canvas)
         }
 
         if (layout.hasOverflow) {
             val clusterSlot = layout.slots[LargeFolderPreviewLayout.MAX_PREVIEW_SLOTS - 1]
             drawOverflowCluster(
-                context = context,
+                folderIcon = folderIcon,
                 contents = contents,
                 startIndex = layout.directLaunchCount,
                 slot = clusterSlot,
@@ -215,7 +218,7 @@ object LargeFolderRenderer {
     }
 
     private fun drawOverflowCluster(
-        context: Context,
+        folderIcon: FolderIcon,
         contents: List<ItemInfo>,
         startIndex: Int,
         slot: LargeFolderPreviewLayout.SlotGeometry,
@@ -224,24 +227,45 @@ object LargeFolderRenderer {
         val maxMini = min(slot.miniSlots.size, contents.size - startIndex)
         for (offset in 0 until maxMini) {
             slot.miniSlots[offset].toRect(itemRect)
-            drawItemIcon(context, contents[startIndex + offset], itemRect, canvas)
+            drawItemIcon(folderIcon, contents[startIndex + offset], itemRect, canvas)
         }
     }
 
     private fun drawItemIcon(
-        context: Context,
+        folderIcon: FolderIcon,
         item: ItemInfo,
         bounds: Rect,
         canvas: Canvas,
     ) {
+        val context = folderIcon.context
         val iconItem = item as? ItemInfoWithIcon ?: return
-        val identity = System.identityHashCode(iconItem.bitmap.icon)
+        if (iconItem.matchingLookupFlag.isVisuallyLessThan(DESKTOP_ICON_FLAG) ||
+            iconItem.bitmap.isLowRes
+        ) {
+            if (highResPending.add(iconItem)) {
+                LauncherAppState.getInstance(context).iconCache.updateIconInBackground(
+                    { updated ->
+                        highResPending.remove(iconItem)
+                        drawableCache.remove(iconItem)
+                        if (updated !== iconItem) {
+                            drawableCache.remove(updated)
+                        }
+                        folderIcon.invalidate()
+                    },
+                    iconItem,
+                    DESKTOP_ICON_FLAG,
+                )
+            }
+        }
+        val identity = iconItem.bitmap.hashCode() * 31 + System.identityHashCode(iconItem.bitmap.icon)
         val cached = drawableCache[item]
-        val drawable = if (cached != null && cached.bitmapIdentity == identity) {
+        val drawable = if (!iconItem.bitmap.isLowRes && cached != null && cached.bitmapIdentity == identity) {
             cached.drawable
         } else {
             iconItem.newIcon(context).also {
-                drawableCache[item] = CachedIconDrawable(identity, it)
+                if (!iconItem.bitmap.isLowRes) {
+                    drawableCache[item] = CachedIconDrawable(identity, it)
+                }
             }
         }
         drawable.setBounds(

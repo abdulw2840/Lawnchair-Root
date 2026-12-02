@@ -43,7 +43,8 @@
             android:contentDescription="@string/ringer_mode_sound"
             android:padding="9dp"
             android:scaleType="fitCenter"
-            android:src="@drawable/ic_ringer_sound" />
+            android:src="@drawable/ic_ringer_sound"
+            android:tint="#FFFFFFFF" />
 
     </LinearLayout>
 

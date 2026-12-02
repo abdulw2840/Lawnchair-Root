@@ -185,10 +185,11 @@ class WeatherPillView @JvmOverloads constructor(
         if (w <= 0f || h <= 0f) return
 
         val density = resources.displayMetrics.density
+        val padH = 3f * density
         val maxPillH = min(h - 4f * density, 58f * density)
-        val maxPillW = (w - 6f * density).coerceAtLeast(32f * density)
-        val pillH = min(maxPillH, maxPillW / 1.95f).coerceAtLeast(32f * density)
-        val pillW = min(maxPillW, pillH * 2.55f).coerceAtLeast(pillH * 1.95f)
+        val maxPillW = (w - padH * 2f).coerceAtLeast(32f * density)
+        val pillH = min(maxPillH, maxPillW / 2.65f).coerceAtLeast(30f * density)
+        val pillW = min(maxPillW, pillH * 3.22f).coerceAtLeast(pillH * 2.55f)
         val left = (w - pillW) / 2f
         val top = (h - pillH) / 2f
         pillRect.set(left, top, left + pillW, top + pillH)
