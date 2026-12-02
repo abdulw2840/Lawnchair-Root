@@ -1169,4 +1169,22 @@
     <string name="lawnchair_action_failed">Failed to trigger action</string>
 
     <string name="please_wait">Please wait…</string>
+
+    <!-- Workspace Icon Scaling & Resizable Folders -->
+    <string name="icon_size_preset_small">Small (0.85×)</string>
+    <string name="icon_size_preset_default">Default (1.00×)</string>
+    <string name="icon_size_preset_large">Large (1.15×)</string>
+    <string name="icon_size_preset_extra_large">Extra Large (1.25×)</string>
+    <string name="folder_resize_title">Folder size</string>
+    <string name="folder_size_compact">Compact (1×1)</string>
+    <string name="folder_size_large">Large (2×2)</string>
+    <string name="workspace_resize_no_space">Not enough free space on this page</string>
+
+    <!-- Ringer Mode Switcher Widget -->
+    <string name="ringer_mode_widget_label">Ringer mode</string>
+    <string name="ringer_mode_widget_description">Quickly switch between Silent, Vibrate, and Sound</string>
+    <string name="ringer_mode_silent">Silent</string>
+    <string name="ringer_mode_vibrate">Vibrate</string>
+    <string name="ringer_mode_sound">Sound</string>
+    <string name="ringer_mode_dnd_permission_needed">Allow notification policy access or grant root to set Silent mode without Do Not Disturb</string>
 </resources>

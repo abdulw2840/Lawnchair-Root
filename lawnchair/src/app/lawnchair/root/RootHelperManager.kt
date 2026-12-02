@@ -122,6 +122,14 @@ class RootHelperManager(private val context: Context) {
         return true
     }
 
+    suspend fun setRingerModeInternal(mode: Int): Boolean = withContext(Dispatchers.IO) {
+        try {
+            getService().setRingerModeInternal(mode)
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
     @Throws(RootNotAvailableException::class)
     suspend fun getService(): IRootHelper {
         prefs.autoLaunchRoot.set(isAvailable())

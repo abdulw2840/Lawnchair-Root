@@ -138,6 +138,8 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
     private Animator mDotScaleAnim;
 
     private Rect mTouchArea = new Rect();
+    private float mLastTouchX = -1f;
+    private float mLastTouchY = -1f;
 
     private float mScaleForReorderBounce = 1f;
 
@@ -244,7 +246,20 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
         return mFolderName;
     }
 
+    public boolean isLargeFolder() {
+        return app.lawnchair.workspace.LargeFolderRenderer.isLargeFolder(this);
+    }
+
+    public void onFolderSizeModeChanged() {
+        setTextVisible(!isLargeFolder());
+        onItemsChanged(false);
+    }
+
     public void getPreviewBounds(Rect outBounds) {
+        if (isLargeFolder()
+                && app.lawnchair.workspace.LargeFolderRenderer.getCardBounds(this, outBounds)) {
+            return;
+        }
         mPreviewItemManager.recomputePreviewDrawingParams();
         mBackground.getBounds(outBounds);
         // The preview items go outside of the bounds of the background.
@@ -598,6 +613,12 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
 
         if (!mBackgroundIsVisible) return;
 
+        if (isLargeFolder()) {
+            app.lawnchair.workspace.LargeFolderRenderer.draw(this, canvas);
+            drawDot(canvas);
+            return;
+        }
+
         mPreviewItemManager.recomputePreviewDrawingParams();
 
         if (!mBackground.drawingDelegated()) {
@@ -618,15 +639,18 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
     public void drawDot(Canvas canvas) {
         if (!mForceHideDot && ((mDotInfo != null && mDotInfo.hasDot()) || mDotScale > 0)) {
             Rect iconBounds = mDotParams.iconBounds;
-            // FolderIcon draws the icon to be top-aligned (with padding) & horizontally-centered
-            int iconSize = mActivity.getDeviceProfile().iconSizePx;
-            iconBounds.left = (getWidth() - iconSize) / 2;
-            iconBounds.right = iconBounds.left + iconSize;
-            iconBounds.top = getPaddingTop();
-            iconBounds.bottom = iconBounds.top + iconSize;
+            if (!isLargeFolder()
+                    || !app.lawnchair.workspace.LargeFolderRenderer.getCardBounds(this, iconBounds)) {
+                // FolderIcon draws the icon to be top-aligned (with padding) & horizontally-centered
+                int iconSize = mActivity.getDeviceProfile().iconSizePx;
+                iconBounds.left = (getWidth() - iconSize) / 2;
+                iconBounds.right = iconBounds.left + iconSize;
+                iconBounds.top = getPaddingTop();
+                iconBounds.bottom = iconBounds.top + iconSize;
 
-            float iconScale = (float) mBackground.previewSize / iconSize;
-            Utilities.scaleRectAboutCenter(iconBounds, iconScale);
+                float iconScale = (float) mBackground.previewSize / iconSize;
+                Utilities.scaleRectAboutCenter(iconBounds, iconScale);
+            }
 
             // If we are animating to the accepting state, animate the dot out.
             mDotParams.scale = Math.max(0, mDotScale - mBackground.getAcceptScaleProgress());
@@ -637,6 +661,14 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
 
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+        if (isLargeFolder()) {
+            setPadding(0, 0, 0, 0);
+            if (mFolderName != null) {
+                mFolderName.setVisibility(INVISIBLE);
+            }
+            super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+            return;
+        }
         boolean shouldCenterIcon = mActivity.getDeviceProfile().iconCenterVertically;
         if (shouldCenterIcon) {
             int iconSize = mActivity.getDeviceProfile().iconSizePx;
@@ -651,6 +683,10 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
 
     /** Sets the visibility of the icon's title text */
     public void setTextVisible(boolean visible) {
+        if (isLargeFolder()) {
+            mFolderName.setVisibility(INVISIBLE);
+            return;
+        }
         if (visible) {
             mFolderName.setVisibility(VISIBLE);
         } else {
@@ -707,6 +743,11 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
                 && shouldIgnoreTouchDown(event.getX(), event.getY())) {
             return false;
         }
+        int action = event.getActionMasked();
+        if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_UP) {
+            mLastTouchX = event.getX();
+            mLastTouchY = event.getY();
+        }
 
         // Call the superclass onTouchEvent first, because sometimes it changes the state to
         // isPressed() on an ACTION_UP
@@ -714,6 +755,14 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
         mLongPressHelper.onTouchEvent(event);
         // Keep receiving the rest of the events
         return true;
+    }
+
+    public ItemInfo findTouchedDirectItem() {
+        if (mLastTouchX < 0f || mLastTouchY < 0f) {
+            return null;
+        }
+        return app.lawnchair.workspace.LargeFolderRenderer.hitTestDirectItem(
+                this, mLastTouchX, mLastTouchY);
     }
 
     /**

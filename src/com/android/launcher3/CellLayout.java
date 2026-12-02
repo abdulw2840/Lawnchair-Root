@@ -67,6 +67,7 @@ import com.android.launcher3.celllayout.ReorderParameters;
 import com.android.launcher3.celllayout.ReorderPreviewAnimation;
 import com.android.launcher3.config.FeatureFlags;
 import com.android.launcher3.dragndrop.DraggableView;
+import com.android.launcher3.folder.FolderIcon;
 import com.android.launcher3.folder.PreviewBackground;
 import com.android.launcher3.model.data.ItemInfo;
 import com.android.launcher3.model.data.LauncherAppWidgetInfo;
@@ -949,7 +950,14 @@ public class CellLayout extends ViewGroup {
         if (child instanceof DraggableView) {
             DraggableView draggableChild = (DraggableView) child;
             if (draggableChild.getViewType() == DRAGGABLE_ICON) {
-                cellToPoint(cellX, cellY, outPoint);
+                int anchorX = cellX;
+                int anchorY = cellY;
+                if (child.getLayoutParams() instanceof CellLayoutLayoutParams lp
+                        && (lp.cellHSpan > 1 || lp.cellVSpan > 1)) {
+                    anchorX = lp.getCellX();
+                    anchorY = lp.getCellY();
+                }
+                cellToPoint(anchorX, anchorY, outPoint);
                 draggableChild.getWorkspaceVisualDragBounds(mTempRect);
                 mTempRect.offset(outPoint[0], outPoint[1]);
                 outPoint[0] = mTempRect.centerX();
@@ -964,6 +972,10 @@ public class CellLayout extends ViewGroup {
      * Returns the max distance from the center of a cell that can accept a drop to create a folder.
      */
     public float getFolderCreationRadius(int[] targetCell) {
+        View child = getChildAt(targetCell[0], targetCell[1]);
+        if (child instanceof FolderIcon fi && fi.isLargeFolder()) {
+            return Math.min(fi.getWidth(), fi.getHeight()) * 0.56f;
+        }
         DeviceProfile grid = mActivity.getDeviceProfile();
         float iconVisibleRadius = ICON_VISIBLE_AREA_FACTOR * grid.iconSizePx / 2;
         // Halfway between reorder radius and icon.

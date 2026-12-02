@@ -61,11 +61,6 @@ data class FolderAnimationData(
             val layoutParams = layoutParams as BaseDragLayer.LayoutParams
             val previewBackground = folderIcon.mBackground
 
-            // Get items in Preview and their scaling
-            val itemsInPreview: List<View> = getPreviewIconsOnPage(this, 0)
-            val previewScale: Float = folderIcon.layoutRule.scaleForItem(itemsInPreview.size, 0)
-            val previewSize: Float = folderIcon.layoutRule.iconSize * previewScale
-
             // Get scale and position of FolderIcon relative to DragLayer
             val folderIconWorkspacePosition = Rect()
             val scaleRelativeToDragLayer: Float =
@@ -73,13 +68,29 @@ data class FolderAnimationData(
                     folderIcon,
                     folderIconWorkspacePosition,
                 )
+            val largeCardBounds = Rect()
+            val isLargeCard = folderIcon.isLargeFolder &&
+                app.lawnchair.workspace.LargeFolderRenderer.getCardBounds(folderIcon, largeCardBounds)
+
+            // Get items in Preview and their scaling
+            val itemsInPreview: List<View> = getPreviewIconsOnPage(this, 0)
+            val previewScale: Float = folderIcon.layoutRule.scaleForItem(itemsInPreview.size, 0)
+            val previewSize: Float = if (isLargeCard) {
+                app.lawnchair.workspace.LargeFolderRenderer.getSlotIconSize(folderIcon)
+            } else {
+                folderIcon.layoutRule.iconSize * previewScale
+            }
             val scaledFolderRadius: Int = previewBackground.scaledRadius
             // The preview can be empty when the folder has no bound child views yet. Fall back
             // to the device profile icon size so that opening the folder does not crash.
             val baseIconSize: Float =
                 itemsInPreview.firstOrNull()?.let { getBubbleTextView(it).iconSize.toFloat() }
                     ?: mActivityContext.deviceProfile.iconSizePx.toFloat()
-            val initialFolderSize = (scaledFolderRadius * 2) * scaleRelativeToDragLayer
+            val initialFolderSize = if (isLargeCard) {
+                Math.min(largeCardBounds.width(), largeCardBounds.height()) * scaleRelativeToDragLayer
+            } else {
+                (scaledFolderRadius * 2) * scaleRelativeToDragLayer
+            }
             val initialFolderScale = previewSize / baseIconSize * scaleRelativeToDragLayer
 
             // Get offsets for Previews and Content
@@ -90,17 +101,20 @@ data class FolderAnimationData(
             val contentOffsetX = (content.paddingLeft * initialFolderScale).toInt()
             val contentOffsetY = (content.paddingTop * initialFolderScale).toInt()
 
+            val iconOffsetX = if (isLargeCard) largeCardBounds.left else previewBackground.offsetX
+            val iconOffsetY = if (isLargeCard) largeCardBounds.top else previewBackground.offsetY
+
             // Get initial position of folder
             val initialX =
                 ((folderIconWorkspacePosition.left +
                     paddingLeft +
-                    Math.round(previewBackground.offsetX * scaleRelativeToDragLayer)) -
+                    Math.round(iconOffsetX * scaleRelativeToDragLayer)) -
                     contentOffsetX -
                     initialPreviewItemOffsetX)
             val initialY =
                 ((folderIconWorkspacePosition.top +
                     paddingTop +
-                    Math.round(previewBackground.offsetY * scaleRelativeToDragLayer)) -
+                    Math.round(iconOffsetY * scaleRelativeToDragLayer)) -
                     contentOffsetY)
 
             // Get scaled height of content and radius of background

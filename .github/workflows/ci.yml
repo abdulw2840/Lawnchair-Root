@@ -77,6 +77,20 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
       - run: ./gradlew spotlessCheck
 
+  unit-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+      - uses: actions/setup-java@v6
+        with:
+          distribution: 'zulu'
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Run unit tests
+        run: ./gradlew testLawnWithQuickstepGithubDebugUnitTest --info
+
   send-notifications:
     runs-on: ubuntu-latest
     if: github.repository_owner == 'LawnchairLauncher'
@@ -127,6 +141,7 @@ jobs:
     needs:
       - build-debug-apk
       - check-style
+      - unit-tests
     runs-on: ubuntu-slim
     if: always()
     outputs:

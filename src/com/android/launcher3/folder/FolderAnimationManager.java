@@ -147,13 +147,40 @@ public class FolderAnimationManager implements FolderAnimationCreator {
         final Rect folderIconPos = new Rect();
         float scaleRelativeToDragLayer = mFolder.mActivityContext.getDragLayer()
                 .getDescendantRectRelativeToSelf(mFolderIcon, folderIconPos);
-        int scaledRadius = mPreviewBackground.getScaledRadius();
-        float initialSize = (scaledRadius * 2) * scaleRelativeToDragLayer;
+        boolean isLargeDesktopFolder = mFolderIcon.isLargeFolder();
+        Rect largeCardRect = new Rect();
+        boolean hasLargeCard = isLargeDesktopFolder
+                && app.lawnchair.workspace.LargeFolderRenderer.getCardBounds(
+                        mFolderIcon, largeCardRect);
+
+        float initialSize;
+        float previewSize;
+        float cardStartWidth;
+        float cardStartHeight;
+        int iconOffsetX;
+        int iconOffsetY;
+        if (hasLargeCard) {
+            cardStartWidth = largeCardRect.width() * scaleRelativeToDragLayer;
+            cardStartHeight = largeCardRect.height() * scaleRelativeToDragLayer;
+            initialSize = Math.min(cardStartWidth, cardStartHeight);
+            previewSize = app.lawnchair.workspace.LargeFolderRenderer.getSlotIconSize(mFolderIcon);
+            iconOffsetX = largeCardRect.left;
+            iconOffsetY = largeCardRect.top;
+        } else {
+            int scaledRadius = mPreviewBackground.getScaledRadius();
+            initialSize = (scaledRadius * 2) * scaleRelativeToDragLayer;
+            cardStartWidth = initialSize;
+            cardStartHeight = initialSize;
+            float previewScale = rule.scaleForItem(itemsInPreview.size(), 0);
+            previewSize = rule.getIconSize() * previewScale;
+            iconOffsetX = mPreviewBackground.getOffsetX();
+            iconOffsetY = mPreviewBackground.getOffsetY();
+        }
 
         // Match size/scale of icons in the preview
-        float previewScale = rule.scaleForItem(itemsInPreview.size(), 0);
-        float previewSize = rule.getIconSize() * previewScale;
-        float baseIconSize = getBubbleTextView(itemsInPreview.get(0)).getIconSize();
+        float baseIconSize = itemsInPreview.isEmpty()
+                ? mDeviceProfile.iconSizePx
+                : getBubbleTextView(itemsInPreview.get(0)).getIconSize();
         float initialScale = previewSize / baseIconSize * scaleRelativeToDragLayer;
         final float finalScale = 1f;
         float scale = mIsOpening ? initialScale : finalScale;
@@ -172,17 +199,17 @@ public class FolderAnimationManager implements FolderAnimationCreator {
 
         int previewItemOffsetX = 0;
         if (Utilities.isRtl(mContext.getResources())) {
-            previewItemOffsetX = (int) (lp.width * initialScale - initialSize);
+            previewItemOffsetX = (int) (lp.width * initialScale - cardStartWidth);
         }
 
         final int paddingOffsetX = (int) (mContent.getPaddingLeft() * initialScale);
         final int paddingOffsetY = (int) (mContent.getPaddingTop() * initialScale);
 
         int initialX = folderIconPos.left + mFolder.getPaddingLeft()
-                + Math.round(mPreviewBackground.getOffsetX() * scaleRelativeToDragLayer)
+                + Math.round(iconOffsetX * scaleRelativeToDragLayer)
                 - paddingOffsetX - previewItemOffsetX;
         int initialY = folderIconPos.top + mFolder.getPaddingTop()
-                + Math.round(mPreviewBackground.getOffsetY() * scaleRelativeToDragLayer)
+                + Math.round(iconOffsetY * scaleRelativeToDragLayer)
                 - paddingOffsetY;
         final float xDistance = initialX - lp.x;
         final float yDistance = initialY - lp.y;
@@ -198,8 +225,8 @@ public class FolderAnimationManager implements FolderAnimationCreator {
         int totalOffsetX = paddingOffsetX + previewItemOffsetX;
         Rect startRect = new Rect(totalOffsetX,
                 paddingOffsetY,
-                Math.round((totalOffsetX + initialSize)),
-                Math.round((paddingOffsetY + initialSize)));
+                Math.round((totalOffsetX + cardStartWidth)),
+                Math.round((paddingOffsetY + cardStartHeight)));
         Rect endRect = new Rect(0, 0, lp.width, lp.height);
         float finalRadius = mFolderBackground.getCornerRadius();
 
@@ -243,7 +270,10 @@ public class FolderAnimationManager implements FolderAnimationCreator {
         }
         play(a, getAnimator(mFolder.mFooter, ALPHA, 0, 1f), footerStartDelay, footerAlphaDuration);
 
-        ShapeDelegate shapeDelegate = ThemeManager.INSTANCE.get(mContext).getFolderShape();
+        ShapeDelegate shapeDelegate = hasLargeCard
+                ? new ShapeDelegate.RoundedSquare(
+                        app.lawnchair.workspace.LargeFolderPreviewLayout.CORNER_RATIO * 2f)
+                : ThemeManager.INSTANCE.get(mContext).getFolderShape();
         // Create reveal animator for the folder background
         play(a, shapeDelegate.createRevealAnimator(
                 mFolder, startRect, endRect, finalRadius, !mIsOpening));
@@ -350,7 +380,9 @@ public class FolderAnimationManager implements FolderAnimationCreator {
             );
         }
 
-        int radiusDiff = scaledRadius - mPreviewBackground.getRadius();
+        int radiusDiff = hasLargeCard
+                ? 0
+                : (mPreviewBackground.getScaledRadius() - mPreviewBackground.getRadius());
         addPreviewItemAnimators(a, initialScale / scaleRelativeToDragLayer,
                 // Background can have a scaled radius in drag and drop mode, so we need to add the
                 // difference to keep the preview items centered.

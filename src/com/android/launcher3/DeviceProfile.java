@@ -722,7 +722,7 @@ public class DeviceProfile {
         }
         // Lawnchair: extra user-configurable app drawer top padding. The factor is additive
         // and slider-ranged 100%-200% (default 100%), so subtract 1f to keep 100% as no change.
-        allAppsPadding.top += Math.round(iconSizePx * (drawerPaddingTopFactor - 1f));
+        allAppsPadding.top += Math.round(getAllAppsProfile().getIconSizePx() * (drawerPaddingTopFactor - 1f));
         allAppsOpenDuration = res.getInteger(R.integer.config_allAppsOpenDuration);
         allAppsCloseDuration = res.getInteger(R.integer.config_allAppsCloseDuration);
 
@@ -1189,8 +1189,10 @@ public class DeviceProfile {
      * that setting otherwise.
      */
     private int getResponsiveIconSizePx() {
-        return Math.max(1, Math.round(mResponsiveWorkspaceCellSpec.getIconSize()
-                * PreferenceCacheExtensionsKt.firstCached(preferenceManager2.getHomeIconSizeFactor())));
+        float factor = app.lawnchair.workspace.WorkspaceIconSizePreset.clampFactor(
+                PreferenceCacheExtensionsKt.firstCached(preferenceManager2.getHomeIconSizeFactor()));
+        return app.lawnchair.workspace.WorkspaceIconSizePreset.scaleIconSizePx(
+                mResponsiveWorkspaceCellSpec.getIconSize(), factor);
     }
 
     private int getCellLayoutHeightSpecification() {
@@ -1369,8 +1371,12 @@ public class DeviceProfile {
             );
             updateAllAppsWithResponsiveMeasures();
         } else {
-            // LC: All apps should use scale 1.0, not workspace scale.
-            // This ensures drawer icons are independent of workspace layout scaling.
+            // LC: All apps should use scale 1.0 and unscaled baseline workspace icon metrics so
+            // drawer icon sizing & drawable padding remain invariant across workspace presets.
+            int baseWorkspaceIconSizePx = app.lawnchair.workspace.WorkspaceIconSizePreset.unscaleIconSizePx(
+                    iconSizePx,
+                    PreferenceCacheExtensionsKt.firstCached(
+                            preferenceManager2.getHomeIconSizeFactor()));
             mAllAppsProfile = AllAppsProfile.Factory.createAllAppsProfile(
                     context.getResources(),
                     inv,
@@ -1378,7 +1384,7 @@ public class DeviceProfile {
                     mIsScalableGrid,
                     mTypeIndex,
                     1f, // See comment above
-                    iconSizePx,
+                    baseWorkspaceIconSizePx,
                     mIconDrawablePaddingOriginalPx,
                     allAppsCellHeightMultiplier
             );

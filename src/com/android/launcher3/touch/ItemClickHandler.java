@@ -138,7 +138,18 @@ public class ItemClickHandler {
      * @param v The view that was clicked. Must be an instance of {@link FolderIcon}.
      */
     private static void onClickFolderIcon(View v) {
-        Folder folder = ((FolderIcon) v).getFolder();
+        FolderIcon folderIcon = (FolderIcon) v;
+        ItemInfo directItem = folderIcon.findTouchedDirectItem();
+        if (directItem != null) {
+            Launcher launcher = Launcher.getLauncher(v.getContext());
+            if (directItem instanceof WorkspaceItemInfo) {
+                onClickAppShortcut(v, (WorkspaceItemInfo) directItem, launcher);
+            } else {
+                startAppShortcutOrInfoActivity(v, directItem, launcher);
+            }
+            return;
+        }
+        Folder folder = folderIcon.getFolder();
         if (!folder.isOpen() && !folder.isDestroyed()) {
             // Open the requested folder
             folder.animateOpen();

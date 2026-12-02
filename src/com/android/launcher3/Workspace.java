@@ -1993,6 +1993,11 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
             if (btv.isDisplaySearchResult()) {
                 dragOptions.preDragEndScale = (float) mAllAppsIconSize / btv.getIconSize();
             }
+        } else if (child instanceof FolderIcon
+                && !dragOptions.isAccessibleDrag
+                && mLauncher instanceof app.lawnchair.LawnchairLauncher lawnchairLauncher) {
+            dragOptions.preDragCondition = app.lawnchair.workspace.FolderPopupMenu
+                    .createPreDragCondition(lawnchairLauncher, (FolderIcon) child);
         }
 
         boolean lockHomeScreen = PreferenceCacheExtensionsKt.firstCached(mPreferenceManager2.getLockHomeScreen());

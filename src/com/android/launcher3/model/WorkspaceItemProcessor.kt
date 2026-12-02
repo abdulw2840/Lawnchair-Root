@@ -518,8 +518,14 @@ class WorkspaceItemProcessor(
         c.applyCommonProperties(collection)
         // Do not trim the folder label, as is was set by the user.
         collection.title = c.getString(c.mTitleIndex)
-        collection.spanX = 1
-        collection.spanY = 1
+        if (c.container == Favorites.CONTAINER_DESKTOP && collection is FolderInfo) {
+            val sizeMode = app.lawnchair.workspace.FolderSizeMode.fromSpans(c.spanX, c.spanY)
+            collection.spanX = sizeMode.spanX
+            collection.spanY = sizeMode.spanY
+        } else {
+            collection.spanX = 1
+            collection.spanY = 1
+        }
         if (collection is FolderInfo) {
             collection.options = c.options
         } else {

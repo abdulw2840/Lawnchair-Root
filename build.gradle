@@ -41,6 +41,11 @@ allprojects {
                 sourceCompatibility = libs.versions.jdkRelease.get()
                 targetCompatibility = libs.versions.jdkRelease.get()
             }
+            testOptions {
+                unitTests {
+                    returnDefaultValues = true
+                }
+            }
         }
         dependencies {
             implementation libs.androidx.core.ktx
@@ -315,6 +320,11 @@ android {
             }
         }
 
+        test {
+            java.srcDirs = ['lawnchair/test']
+            kotlin.directories.addAll('lawnchair/test')
+        }
+
         github {
             manifest.srcFile "github/AndroidManifest.xml"
         }
@@ -498,6 +508,7 @@ dependencies {
 
     debugImplementation libs.leakcanary.android
     debugImplementation libs.leakcanary.androidstudio
+    testImplementation libs.junit
 }
 
 ksp {

@@ -59,6 +59,7 @@ import app.lawnchair.ui.preferences.components.layout.PreferenceGroup
 import app.lawnchair.ui.preferences.components.layout.PreferenceLayout
 import app.lawnchair.ui.preferences.navigation.HomeScreenGrid
 import app.lawnchair.util.collectAsStateBlocking
+import app.lawnchair.workspace.WorkspaceIconSizePreset
 import com.android.launcher3.LauncherAppState
 import com.android.launcher3.LauncherSettings
 import com.android.launcher3.R
@@ -328,12 +329,17 @@ fun HomeScreenPreferences(
         }
         val homeScreenLabelsAdapter = prefs2.showIconLabelsOnHomeScreen.getAdapter()
         PreferenceGroup(heading = stringResource(id = R.string.icons)) {
-            SliderPreference(
+            val homeIconSizeAdapter = prefs2.homeIconSizeFactor.getAdapter()
+            val currentIconPreset = WorkspaceIconSizePreset.fromFactor(homeIconSizeAdapter.state.value)
+            ListPreference(
+                entries = WorkspaceIconSizePreset.entries.map { preset ->
+                    ListPreferenceEntry(preset.scaleFactor) {
+                        stringResource(id = preset.labelRes)
+                    }
+                },
+                value = currentIconPreset.scaleFactor,
+                onValueChange = homeIconSizeAdapter::onChange,
                 label = stringResource(id = R.string.icon_sizes),
-                adapter = prefs2.homeIconSizeFactor.getAdapter(),
-                step = 0.1f,
-                valueRange = 0.5F..1.5F,
-                showAsPercentage = true,
             )
             SwitchPreference(
                 adapter = homeScreenLabelsAdapter,
