@@ -4,6 +4,7 @@ import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
 import android.animation.AnimatorSet
 import android.animation.ObjectAnimator
+import android.animation.ValueAnimator
 import android.app.KeyguardManager
 import android.content.Context
 import android.os.PowerManager
@@ -13,11 +14,10 @@ import android.view.animation.PathInterpolator
 import app.lawnchair.LawnchairApp
 import app.lawnchair.LawnchairLauncher
 import app.lawnchair.views.FullScreenOverlayView
+import com.android.app.animation.Animations
 import com.android.launcher3.BaseActivity.INVISIBLE_ALL
 import com.android.launcher3.CellLayout
 import com.android.launcher3.LauncherState
-import com.android.launcher3.Utilities
-import com.android.launcher3.anim.Animations
 import com.android.launcher3.celllayout.CellLayoutLayoutParams
 import com.android.launcher3.folder.FolderIcon
 import com.android.launcher3.util.ScreenOnTracker
@@ -104,7 +104,7 @@ class HomeRevealController(
     private fun maybePlayRevealIfResumed(isFromUserPresent: Boolean) {
         if (!launcher.hasBeenResumed() || !launcher.isStarted) return
         if (!launcher.isInState(LauncherState.NORMAL)) return
-        if (Utilities.isPowerSaverPreventingAnimation(launcher)) return
+        if (!ValueAnimator.areAnimatorsEnabled()) return
 
         val km = launcher.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
         if (km?.isKeyguardLocked == true) return
