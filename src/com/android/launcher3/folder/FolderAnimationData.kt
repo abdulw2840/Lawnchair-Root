@@ -120,7 +120,8 @@ data class FolderAnimationData(
             // Get scaled height of content and radius of background
             val scaledContentHeight = contentAreaHeight.toFloat() * initialFolderScale
             val contentHeightDifference = contentAreaHeight.toFloat() - scaledContentHeight
-            val folderRadiusDifference = previewBackground.scaledRadius - previewBackground.radius
+            val folderRadiusDifference =
+                if (isLargeCard) 0 else (previewBackground.scaledRadius - previewBackground.radius)
             /**
              * Background can have a scaled radius in drag and drop mode, so we need to add the
              * difference to keep the preview items centered.

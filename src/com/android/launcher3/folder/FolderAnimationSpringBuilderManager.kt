@@ -46,6 +46,8 @@ class FolderAnimationSpringBuilderManager(
     private val launcherDelegate: LauncherDelegate,
 ) : FolderAnimationCreator {
     override fun createAnimatorSet(isOpening: Boolean): AnimatorSet {
+        // Ensure layout rules & preview drawing params are initialized before computing icon data.
+        folder.folderIcon.previewItemManager.recomputePreviewDrawingParams()
         // Since we scale down workspace/hotseat when opening folder,
         // need to have initial values to find starting folder icon location
         resetLauncherScale(launcherDelegate)

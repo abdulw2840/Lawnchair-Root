@@ -56,8 +56,18 @@ data class IconAnimationData(
             val page = content.currentPage
             val folderItemsOnPage = getItemsOnPage(page)
             val numItemsOnPage = folderItemsOnPage.size
+            val largeLayout =
+                if (folderIcon.isLargeFolder) {
+                    app.lawnchair.workspace.LargeFolderRenderer.computeLayout(folderIcon)
+                } else null
             // layout and preview data
-            val itemsInPreview = getPreviewIconsOnPage(this, page)
+            val itemsInPreview =
+                if (largeLayout != null) {
+                    if (page == 0) folderItemsOnPage.take(largeLayout.directLaunchCount)
+                    else emptyList()
+                } else {
+                    getPreviewIconsOnPage(this, page)
+                }
             val shortcutsAndWidgets = content.getPageAt(0)?.shortcutsAndWidgets
             val mTmpParams = PreviewItemDrawingParams(0f, 0f, 0f)
             val layoutRule = folderIcon.layoutRule
@@ -73,10 +83,57 @@ data class IconAnimationData(
                 iconLayoutParams.isLockedToGrid = true
                 shortcutsAndWidgets?.setupLp(currentIcon)
 
+                val baseIconSize = getBubbleTextView(currentIcon).iconSize.toFloat()
+                if (largeLayout != null) {
+                    val lastSlot = largeLayout.slots.lastOrNull()
+                    val overflowBounds = lastSlot?.bounds ?: largeLayout.cardBounds
+                    val miniIndex = i - largeLayout.directLaunchCount
+                    val miniSlots = lastSlot?.miniSlots
+                    val slot =
+                        if (i < largeLayout.directLaunchCount && i < largeLayout.slots.size) {
+                            largeLayout.slots[i].bounds
+                        } else if (miniSlots != null && miniIndex in miniSlots.indices) {
+                            miniSlots[miniIndex]
+                        } else {
+                            overflowBounds
+                        }
+                    val iconScale = slot.width / baseIconSize
+                    val initialIconScale = iconScale / folderAnimationData.folderScale
+                    val slotOffsetX = slot.left - largeLayout.cardBounds.left
+                    val slotOffsetY = slot.top - largeLayout.cardBounds.top
+                    val iconPosX =
+                        (content.paddingLeft +
+                            (slotOffsetX + folderAnimationData.previewOffsetX) /
+                                folderAnimationData.folderScale -
+                            ((iconLayoutParams.width - baseIconSize) * iconScale) / 2f /
+                                folderAnimationData.folderScale)
+                    val paddingTop =
+                        (currentIcon.paddingTop * iconScale) / folderAnimationData.folderScale
+                    val iconPosY =
+                        (content.paddingTop + slotOffsetY / folderAnimationData.folderScale -
+                            paddingTop)
+                    iconDataList.add(
+                        IconAnimationData(
+                            icon = currentIcon,
+                            iconDelay = iconDelay,
+                            itemsInPreview = itemsInPreview,
+                            xDistance = iconPosX - iconLayoutParams.x,
+                            yDistance = iconPosY - iconLayoutParams.y,
+                            initialIconScale = initialIconScale,
+                            isOpening = isOpening,
+                        )
+                    )
+                    if (isOpening) {
+                        iconDelay += ICON_DELAY_INCREMENT
+                    } else {
+                        iconDelay -= ICON_DELAY_INCREMENT
+                    }
+                    continue
+                }
+
                 // Match scale of icons in the preview of the items on the first page.
                 val previewIconScale = layoutRule.scaleForItem(numItemsOnPage, page)
                 val previewIconSize = layoutRule.iconSize * previewIconScale
-                val baseIconSize = getBubbleTextView(currentIcon).iconSize.toFloat()
                 val iconScale = previewIconSize / baseIconSize
 
                 // Scale when folder closed

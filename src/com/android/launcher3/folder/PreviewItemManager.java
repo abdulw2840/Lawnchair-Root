@@ -120,6 +120,10 @@ public class PreviewItemManager {
         if (mReferenceDrawable != null) {
             computePreviewDrawingParams(mReferenceDrawable.getIntrinsicWidth(),
                     mIcon.getMeasuredWidth());
+        } else if (mIcon.getMeasuredWidth() > 0 && mTotalWidth != mIcon.getMeasuredWidth()) {
+            computePreviewDrawingParams(
+                    Math.max(1, mIcon.mActivity.getDeviceProfile().iconSizePx),
+                    mIcon.getMeasuredWidth());
         }
     }
 

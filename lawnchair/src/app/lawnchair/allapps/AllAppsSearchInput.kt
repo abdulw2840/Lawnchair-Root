@@ -149,7 +149,7 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
         qsbShell = ViewCompat.requireViewById(this, R.id.qsb_shell)
 
         qsbShell.apply {
-            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindow)
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
 
             setContent {
                 var isFocused by remember(input) { mutableStateOf(input.hasFocus()) }
@@ -298,16 +298,20 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
             focusInputForSearch()
         }
 
-        // Stop Compose QSB from disappearing
-        // https://stackoverflow.com/questions/72781705/jetpack-compose-view-not-drawing-when-coming-back-to-fragment/77496737#77496737
+        // Keep the Compose QSB visible across transient drag-layer/container detach-reattach cycles.
         qsbShell.addOnAttachStateChangeListener(object : OnAttachStateChangeListener {
             override fun onViewAttachedToWindow(v: View) {
                 queryEmpty = input.text.isNullOrEmpty()
+                if (!qsbShell.hasComposition) {
+                    qsbShell.createComposition()
+                }
+                qsbShell.visibility = if (hideSearchBar) View.GONE else View.VISIBLE
+                qsbShell.alpha = 1f
+                qsbShell.invalidate()
                 requestLayout()
             }
-            override fun onViewDetachedFromWindow(v: View) {
-                qsbShell.disposeComposition()
-            }
+
+            override fun onViewDetachedFromWindow(v: View) = Unit
         })
 
         // Activate zero search on tap

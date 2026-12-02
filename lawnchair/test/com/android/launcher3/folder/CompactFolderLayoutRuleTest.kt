@@ -24,4 +24,18 @@ class CompactFolderLayoutRuleTest {
         assertTrue(ltr0.scale > 0f && rtl0.scale > 0f)
         assertTrue(ltr0.transX >= 0f && ltr0.transY >= 0f)
     }
+
+    @Test
+    fun springAnimationParamsGuardsZeroColumnsAndLargeItemCounts() {
+        val uninitializedRule = ClippedFolderIconLayoutRule()
+        // Should not throw ArithmeticException even before init() or with zero columns
+        val uninitParams = uninitializedRule.computeSpringAnimationItemParams(5, 8, 0, null)
+        assertTrue(uninitParams.transX.isFinite() && uninitParams.transY.isFinite())
+
+        val zeroColRule = ClippedFolderIconLayoutRule()
+        zeroColRule.init(180, 120f, false, 0)
+        val zeroColParams = zeroColRule.computeSpringAnimationItemParams(6, 9, 0, null)
+        assertTrue(zeroColParams.scale > 0f)
+        assertTrue(zeroColParams.transX.isFinite() && zeroColParams.transY.isFinite())
+    }
 }

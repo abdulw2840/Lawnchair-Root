@@ -8,6 +8,7 @@ import app.lawnchair.root.RootHelperManager
 import com.android.launcher3.R
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -79,8 +80,14 @@ object RingerModeController {
         val rootManager = RootHelperManager.INSTANCE.get(context)
         if (rootManager.isAvailable()) {
             val applied = rootManager.setRingerModeInternal(targetMode)
-            if (applied || am.ringerMode == targetMode) {
+            if (applied) {
+                if (am.ringerMode != targetMode) {
+                    delay(35L)
+                }
                 return ApplyResult(true, am.ringerMode, false)
+            }
+            if (am.ringerMode == targetMode) {
+                return ApplyResult(true, targetMode, false)
             }
         }
 

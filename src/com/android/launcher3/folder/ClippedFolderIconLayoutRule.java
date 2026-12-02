@@ -26,7 +26,7 @@ public class ClippedFolderIconLayoutRule {
     private float mIconSize;
     private boolean mIsRtl;
     private float mBaselineIconScale;
-    private int mNumFolderColumns;
+    private int mNumFolderColumns = 1;
 
     /**
      * initialize the layout rule
@@ -41,7 +41,7 @@ public class ClippedFolderIconLayoutRule {
         mIconSize = intrinsicIconSize;
         mIsRtl = rtl;
         mBaselineIconScale = availableSpace / intrinsicIconSize;
-        mNumFolderColumns = numFolderColumns;
+        mNumFolderColumns = Math.max(1, numFolderColumns);
     }
 
     /**
@@ -100,7 +100,8 @@ public class ClippedFolderIconLayoutRule {
         if (numItemsInPage <= MAX_NUM_ITEMS_IN_PREVIEW) {
             getPosition(index, numItemsInPage, mTmpPoint);
         } else {
-            getGridPosition(index / mNumFolderColumns, index % mNumFolderColumns, mTmpPoint);
+            int cols = Math.max(1, mNumFolderColumns);
+            getGridPosition(index / cols, index % cols, mTmpPoint);
         }
 
         transX = mTmpPoint[0];

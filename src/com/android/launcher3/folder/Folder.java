@@ -1116,7 +1116,11 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
             mFolderIcon.setIconVisible(true);
             mFolderIcon.mFolderName.setTextVisibility(true);
             if (wasAnimated) {
-                mFolderIcon.animateBgShadowAndStroke();
+                if (!mFolderIcon.isLargeFolder()) {
+                    mFolderIcon.animateBgShadowAndStroke();
+                } else {
+                    mFolderIcon.invalidate();
+                }
                 if (mFolderIcon.hasDot()) {
                     mFolderIcon.animateDotScale(0f, 1f);
                 }

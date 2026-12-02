@@ -351,11 +351,19 @@ interface ShapeDelegate {
             target.setClipPath(path)
             val animator =
                 animatorBuilder
-                    .setStiffness(SPRING_STIFFNESS_SHAPE_POSITION)
-                    .setDampingRatio(SPRING_DAMPING_SHAPE_POSITION)
+                    .setStiffness(
+                        if (isReversed) SPRING_STIFFNESS_CLOSE_SHAPE_POSITION
+                        else SPRING_STIFFNESS_SHAPE_POSITION
+                    )
+                    .setDampingRatio(
+                        if (isReversed) SPRING_DAMPING_CLOSE_SHAPE_POSITION
+                        else SPRING_DAMPING_SHAPE_POSITION
+                    )
                     .setStartValue(mStartValue)
                     .setEndValue(mEndValue)
-                    .setMinimumVisibleChange(MIN_VISIBLE_CHANGE_SCALE)
+                    .setMinimumVisibleChange(
+                        if (isReversed) 0.01f else MIN_VISIBLE_CHANGE_SCALE
+                    )
                     .build(this, progressProperty)
             animator.addListener(this)
             return animator
@@ -368,6 +376,8 @@ interface ShapeDelegate {
         const val AREA_CALC_SIZE = 1000
         private const val SPRING_STIFFNESS_SHAPE_POSITION = 380f
         private const val SPRING_DAMPING_SHAPE_POSITION = 0.8f
+        private const val SPRING_STIFFNESS_CLOSE_SHAPE_POSITION = 500f
+        private const val SPRING_DAMPING_CLOSE_SHAPE_POSITION = 0.88f
         // .1% error margin
         const val AREA_DIFF_THRESHOLD = AREA_CALC_SIZE * AREA_CALC_SIZE / 1000
 

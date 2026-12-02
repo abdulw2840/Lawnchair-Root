@@ -15,7 +15,7 @@ import com.android.launcher3.R
 import com.topjohnwu.superuser.Shell
 import com.topjohnwu.superuser.ipc.RootService
 import kotlin.coroutines.resume
-import kotlin.coroutines.suspendCoroutine
+import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
@@ -23,7 +23,9 @@ import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 class RootHelperManager(private val context: Context) {
     private val scope = MainScope() + CoroutineName("RootHelperManager")
@@ -123,11 +125,19 @@ class RootHelperManager(private val context: Context) {
     }
 
     suspend fun setRingerModeInternal(mode: Int): Boolean = withContext(Dispatchers.IO) {
-        try {
-            getService().setRingerModeInternal(mode)
-        } catch (_: Throwable) {
-            false
+        repeat(2) { attempt ->
+            try {
+                if (getService().setRingerModeInternal(mode)) {
+                    return@withContext true
+                }
+            } catch (_: Throwable) {
+                rootHelperDeferred = null
+            }
+            if (attempt == 0) {
+                rootHelperDeferred = null
+            }
         }
+        false
     }
 
     @Throws(RootNotAvailableException::class)
@@ -136,28 +146,53 @@ class RootHelperManager(private val context: Context) {
 
         if (!isAvailable()) throw RootNotAvailableException()
 
-        if (rootHelperDeferred == null) {
-            rootHelperDeferred = scope.async {
+        val existing = rootHelperDeferred
+        val deferred = if (existing != null && !existing.isCancelled) {
+            existing
+        } else {
+            scope.async {
                 bindImpl { rootHelperDeferred = null }
-            }
+            }.also { rootHelperDeferred = it }
         }
-        return rootHelperDeferred!!.await()
+        return withTimeoutOrNull(4500L) {
+            deferred.await()
+        } ?: run {
+            rootHelperDeferred = null
+            throw RootNotAvailableException()
+        }
     }
 
     private suspend fun bindImpl(onDisconnected: () -> Unit): IRootHelper {
-        return withContext(Dispatchers.IO) {
+        // libsu requires RootService.bind() to run on the main thread.
+        return withContext(Dispatchers.Main.immediate) {
             val intent = Intent(context, RootHelper::class.java)
-            suspendCoroutine {
+            suspendCancellableCoroutine { cont ->
                 val connection = object : ServiceConnection {
                     override fun onServiceConnected(name: ComponentName, service: IBinder) {
-                        it.resume(IRootHelper.Stub.asInterface(service))
+                        if (cont.isActive) {
+                            cont.resume(IRootHelper.Stub.asInterface(service))
+                        }
                     }
 
                     override fun onServiceDisconnected(name: ComponentName) {
                         onDisconnected()
+                        if (cont.isActive) {
+                            cont.resumeWithException(RootNotAvailableException())
+                        }
                     }
                 }
-                RootService.bind(intent, connection)
+                cont.invokeOnCancellation {
+                    runCatching { RootService.unbind(connection) }
+                    onDisconnected()
+                }
+                try {
+                    RootService.bind(intent, connection)
+                } catch (t: Throwable) {
+                    onDisconnected()
+                    if (cont.isActive) {
+                        cont.resumeWithException(t)
+                    }
+                }
             }
         }
     }
