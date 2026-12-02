@@ -713,15 +713,29 @@ class WeatherSquareView @JvmOverloads constructor(
         canvas.rotate(angleDeg, cx, cy)
         iconStrokePaint.color = color
         iconStrokePaint.strokeWidth = 1.6f * density
+        iconStrokePaint.strokeCap = Paint.Cap.ROUND
         arcRect.set(cx - r, cy - r, cx + r, cy + r)
-        canvas.drawArc(arcRect, -50f, 275f, false, iconStrokePaint)
+        canvas.drawArc(arcRect, 45f, 270f, false, iconStrokePaint)
 
-        // Arrow head on top-right end of arc (-50 deg)
-        val rad = Math.toRadians(-50.0)
-        val ax = cx + (r * cos(rad)).toFloat()
-        val ay = cy + (r * sin(rad)).toFloat()
-        canvas.drawLine(ax, ay, ax - r * 0.42f, ay - r * 0.08f, iconStrokePaint)
-        canvas.drawLine(ax, ay, ax - r * 0.02f, ay - r * 0.44f, iconStrokePaint)
+        // Clockwise arrowhead at the top-right end of the arc (-45 deg)
+        val rad = Math.toRadians(-45.0)
+        val rx = cos(rad).toFloat()
+        val ry = sin(rad).toFloat()
+        // Clockwise tangent is (-ry, rx)
+        val tx = -ry
+        val ty = rx
+        val ax = cx + r * rx
+        val ay = cy + r * ry
+        val tipLen = r * 0.34f
+        val backLen = r * 0.22f
+        val wing = r * 0.34f
+        shapePath.reset()
+        shapePath.moveTo(ax + tx * tipLen, ay + ty * tipLen)
+        shapePath.lineTo(ax - tx * backLen + rx * wing, ay - ty * backLen + ry * wing)
+        shapePath.lineTo(ax - tx * backLen - rx * wing, ay - ty * backLen - ry * wing)
+        shapePath.close()
+        iconFillPaint.color = color
+        canvas.drawPath(shapePath, iconFillPaint)
         canvas.restore()
     }
 

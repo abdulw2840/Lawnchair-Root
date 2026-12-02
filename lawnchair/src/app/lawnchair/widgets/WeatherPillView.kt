@@ -282,8 +282,36 @@ class WeatherPillView @JvmOverloads constructor(
 
         val iconSize = pillH * 0.44f
         val innerPad = 14f * density
-        val iconCx = pillRect.left + innerPad + iconSize / 2f
+        val iconTextGap = 12f * density
         val cy = pillRect.centerY()
+
+        tempPaint.textSize = pillH * 0.30f
+        tempPaint.color = when {
+            palette != null -> palette.onSurface
+            isDark -> Color.rgb(240, 242, 246)
+            else -> Color.rgb(24, 26, 30)
+        }
+
+        val statusLabel = if (isRefreshing) context.getString(R.string.weather_widget_updating) else conditionText
+        conditionPaint.textSize = pillH * 0.21f
+        conditionPaint.color = when {
+            palette != null -> palette.onSurfaceVariant
+            isDark -> Color.rgb(174, 180, 192)
+            else -> Color.rgb(92, 99, 112)
+        }
+
+        val maxContentWidth = (pillRect.width() - innerPad * 2f)
+            .coerceAtLeast(iconSize + iconTextGap + 24f * density)
+        val textMaxWidth = (maxContentWidth - iconSize - iconTextGap).coerceAtLeast(24f * density)
+        val fittedCondition = fitTextWithEllipsis(statusLabel, conditionPaint, textMaxWidth)
+        val textBlockWidth = min(
+            textMaxWidth,
+            maxOf(tempPaint.measureText(tempText), conditionPaint.measureText(fittedCondition)),
+        )
+        val contentWidth = iconSize + iconTextGap + textBlockWidth
+        val contentLeft = pillRect.centerX() - contentWidth / 2f
+        val iconCx = contentLeft + iconSize / 2f
+        val textStart = contentLeft + iconSize + iconTextGap
 
         WeatherCanvasRenderer.drawWeatherGlyph(
             canvas = canvas,
@@ -303,25 +331,6 @@ class WeatherPillView @JvmOverloads constructor(
             shapePath = shapePath,
         )
 
-        val textStart = iconCx + iconSize / 2f + 9f * density
-        val textMaxWidth = (pillRect.right - innerPad - textStart).coerceAtLeast(24f * density)
-
-        tempPaint.textSize = pillH * 0.30f
-        tempPaint.color = when {
-            palette != null -> palette.onSurface
-            isDark -> Color.rgb(240, 242, 246)
-            else -> Color.rgb(24, 26, 30)
-        }
-
-        val statusLabel = if (isRefreshing) context.getString(R.string.weather_widget_updating) else conditionText
-        conditionPaint.textSize = pillH * 0.21f
-        conditionPaint.color = when {
-            palette != null -> palette.onSurfaceVariant
-            isDark -> Color.rgb(174, 180, 192)
-            else -> Color.rgb(92, 99, 112)
-        }
-
-        val fittedCondition = fitTextWithEllipsis(statusLabel, conditionPaint, textMaxWidth)
         val tempFm = tempPaint.fontMetrics
         val condFm = conditionPaint.fontMetrics
         val tempH = tempFm.descent - tempFm.ascent

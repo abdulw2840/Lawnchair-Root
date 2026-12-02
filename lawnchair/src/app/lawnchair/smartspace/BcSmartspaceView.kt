@@ -70,9 +70,9 @@ class BcSmartspaceView @JvmOverloads constructor(
 
         val targets = if (previewMode) provider.previewTargets else provider.targets
         clipChildren = false
-        clipToPadding = false
-        viewPager.clipChildren = false
-        viewPager.clipToPadding = false
+        clipToPadding = true
+        viewPager.clipChildren = true
+        viewPager.clipToPadding = true
         repeatOnAttached {
             viewPager.adapter = adapter
             prefs2.smartspaceSizeFactor.get()

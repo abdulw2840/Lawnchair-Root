@@ -46,8 +46,15 @@ class WeatherProvider(context: Context) :
     private val prefs2 = PreferenceManager2.getInstance(context)
     private val refreshTrigger = MutableStateFlow(0)
     private var lastFetchedTrigger = 0
+    @Volatile
+    private var skipNextFetch = false
 
     fun refreshNow() {
+        refreshTrigger.value++
+    }
+
+    internal fun notifyCacheUpdated() {
+        skipNextFetch = true
         refreshTrigger.value++
     }
 
@@ -81,12 +88,16 @@ class WeatherProvider(context: Context) :
 
                 while (true) {
                     lastFetchedTrigger = trigger
-                    val result = fetchWeather(city)
-                    if (result != null) {
-                        persistWeatherResult(prefs2, result)
-                        emit(listOf(buildTarget("${result.tempText} • ${result.descText}", result.code, result.isDay)))
-                    } else if (cachedTemp.isEmpty()) {
-                        emit(listOf(buildTarget(city, 0, cachedIsDay)))
+                    if (skipNextFetch) {
+                        skipNextFetch = false
+                    } else {
+                        val result = fetchWeather(city)
+                        if (result != null) {
+                            persistWeatherResult(prefs2, result)
+                            emit(listOf(buildTarget("${result.tempText} • ${result.descText}", result.code, result.isDay)))
+                        } else if (cachedTemp.isEmpty()) {
+                            emit(listOf(buildTarget(city, 0, cachedIsDay)))
+                        }
                     }
                     val currentIntervalMinutes = prefs2.smartspaceWeatherRefreshInterval.firstCached()
                     if (currentIntervalMinutes <= 0) {
@@ -115,7 +126,6 @@ class WeatherProvider(context: Context) :
                 subtitle = subtitle,
                 icon = Icon.createWithResource(context, iconRes),
                 onClick = Runnable {
-                    refreshNow()
                     triggerImmediateRefresh(context)
                     Handler(Looper.getMainLooper()).post {
                         Toast.makeText(
@@ -174,12 +184,8 @@ class WeatherProvider(context: Context) :
                 return
             }
 
-            SmartspaceProvider.INSTANCE.get(appCtx).dataSources
-                .filterIsInstance<WeatherProvider>()
-                .firstOrNull()
-                ?.refreshNow()
-
             if (!refreshingFlag.compareAndSet(false, true)) {
+                onFinished?.invoke(false)
                 return
             }
             _isRefreshing.value = true
@@ -201,6 +207,12 @@ class WeatherProvider(context: Context) :
                 }
 
                 Handler(Looper.getMainLooper()).post {
+                    if (success) {
+                        SmartspaceProvider.INSTANCE.get(appCtx).dataSources
+                            .filterIsInstance<WeatherProvider>()
+                            .firstOrNull()
+                            ?.notifyCacheUpdated()
+                    }
                     if (showToastFeedback) {
                         val msgRes = if (success) {
                             R.string.weather_widget_updated
@@ -215,17 +227,19 @@ class WeatherProvider(context: Context) :
         }
 
         private suspend fun persistWeatherResult(prefs2: PreferenceManager2, result: WeatherResult) {
-            prefs2.smartspaceWeatherTemp.set(result.tempText)
-            prefs2.smartspaceWeatherDesc.set(result.descText)
-            prefs2.smartspaceWeatherCode.set(result.code)
-            prefs2.smartspaceWeatherIsDay.set(result.isDay)
-            prefs2.smartspaceWeatherCondition.set(result.conditionLabel)
-            prefs2.smartspaceWeatherResolvedCity.set(result.resolvedCity)
-            prefs2.smartspaceWeatherHighTemp.set(result.highTemp)
-            prefs2.smartspaceWeatherLowTemp.set(result.lowTemp)
-            prefs2.smartspaceWeatherFeelsLike.set(result.feelsLike)
-            prefs2.smartspaceWeatherHumidity.set(result.humidity)
-            prefs2.smartspaceWeatherForecast.set(result.forecastEncoded)
+            prefs2.updateWeatherCache(
+                tempText = result.tempText,
+                descText = result.descText,
+                code = result.code,
+                isDay = result.isDay,
+                conditionLabel = result.conditionLabel,
+                resolvedCity = result.resolvedCity,
+                highTemp = result.highTemp,
+                lowTemp = result.lowTemp,
+                feelsLike = result.feelsLike,
+                humidity = result.humidity,
+                forecastEncoded = result.forecastEncoded,
+            )
         }
 
         private suspend fun fetchWeather(city: String): WeatherResult? = withContext(Dispatchers.IO) {

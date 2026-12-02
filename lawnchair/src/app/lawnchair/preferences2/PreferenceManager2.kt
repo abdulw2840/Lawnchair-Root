@@ -1050,6 +1050,34 @@ class PreferenceManager2 @Inject constructor(
         }
     }
 
+    suspend fun updateWeatherCache(
+        tempText: String,
+        descText: String,
+        code: Int,
+        isDay: Boolean,
+        conditionLabel: String,
+        resolvedCity: String,
+        highTemp: String,
+        lowTemp: String,
+        feelsLike: String,
+        humidity: String,
+        forecastEncoded: String,
+    ) {
+        preferencesDataStore.edit { prefs ->
+            prefs[smartspaceWeatherTemp.key] = tempText
+            prefs[smartspaceWeatherDesc.key] = descText
+            prefs[smartspaceWeatherCode.key] = code
+            prefs[smartspaceWeatherIsDay.key] = isDay
+            prefs[smartspaceWeatherCondition.key] = conditionLabel
+            prefs[smartspaceWeatherResolvedCity.key] = resolvedCity
+            prefs[smartspaceWeatherHighTemp.key] = highTemp
+            prefs[smartspaceWeatherLowTemp.key] = lowTemp
+            prefs[smartspaceWeatherFeelsLike.key] = feelsLike
+            prefs[smartspaceWeatherHumidity.key] = humidity
+            prefs[smartspaceWeatherForecast.key] = forecastEncoded
+        }
+    }
+
     fun getGestureForApp(key: ComponentKey, gestureType: GestureType): Flow<GestureHandlerConfig> {
         val cmp = Converters().fromComponentKey(key)
         val key = stringPreferencesKey("$cmp:${gestureType.name}")
