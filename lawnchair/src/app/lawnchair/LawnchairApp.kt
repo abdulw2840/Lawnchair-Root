@@ -286,6 +286,12 @@ class LawnchairApp : LauncherApplication() {
         val isRecentsEnabled: Boolean get() = instance.recentsEnabled
 
         @JvmStatic
+        val isQuickstepCompatible: Boolean get() = instance.compatible
+
+        @JvmStatic
+        val isRecentsComponentConfigured: Boolean get() = instance.isRecentsComponent
+
+        @JvmStatic
         val isAtleastT: Boolean get() = instance.isAtleastT
 
         @JvmStatic

@@ -57,7 +57,9 @@ import app.lawnchair.util.unsafeLazy
 import app.lawnchair.views.LawnchairFloatingSurfaceView
 import app.lawnchair.wallpaper.WallpaperManagerCompat
 import app.lawnchair.workspace.HomeRevealController
+import app.lawnchair.workspace.LaunchAnimationMode
 import app.lawnchair.workspace.LaunchSourceResolver
+import app.lawnchair.workspace.TransitionDiagnostics
 import com.android.launcher3.AbstractFloatingView
 import com.android.launcher3.BaseActivity
 import com.android.launcher3.GestureNavContract
@@ -462,6 +464,16 @@ class LawnchairLauncher : QuickstepLauncher() {
 
     override fun getActivityLaunchOptions(v: View?, item: ItemInfo?): ActivityOptionsWrapper {
         if (LawnchairApp.isRecentsEnabled && v != null) {
+            val source = LaunchSourceResolver.resolveForLaunch(v, item)
+            val rect = Rect()
+            LaunchSourceResolver.resolveSourceRectInView(v, item, rect)
+            TransitionDiagnostics.logLaunch(
+                this,
+                LaunchAnimationMode.ICON_CLIP_REVEAL,
+                source,
+                rect,
+                isNullView = false,
+            )
             runCatching {
                 return super.getActivityLaunchOptions(v, item)
             }
@@ -470,18 +482,18 @@ class LawnchairLauncher : QuickstepLauncher() {
     }
 
     private fun getActivityLaunchOptionsDefault(v: View?, item: ItemInfo?): ActivityOptionsWrapper {
-        if (v == null || !v.isAttachedToWindow) {
-            val style = if (Utilities.ATLEAST_T) {
-                SplashScreen.SPLASH_SCREEN_STYLE_ICON
-            } else {
-                0
-            }
-            return makeDefaultActivityOptions(style)
-        }
-
+        val mode = LaunchAnimationMode.fromPrefValue(prefs.launchAnimationMode.get())
+        val source = LaunchSourceResolver.resolveForLaunch(v, item)
         val sourceRect = Rect()
-        val hasBounds = LaunchSourceResolver.resolveSourceRectInView(v, item, sourceRect)
-        val rawOptions = if (hasBounds && !sourceRect.isEmpty) {
+        val hasBounds = mode == LaunchAnimationMode.ICON_CLIP_REVEAL &&
+            v != null &&
+            v.isAttachedToWindow &&
+            LaunchSourceResolver.resolveSourceRectInView(v, item, sourceRect) &&
+            !sourceRect.isEmpty
+
+        TransitionDiagnostics.logLaunch(this, mode, source, sourceRect, isNullView = v == null)
+
+        val rawOptions = if (mode == LaunchAnimationMode.ICON_CLIP_REVEAL && v != null && v.isAttachedToWindow && hasBounds) {
             ActivityOptions.makeClipRevealAnimation(
                 v,
                 sourceRect.left,
@@ -490,26 +502,30 @@ class LawnchairLauncher : QuickstepLauncher() {
                 sourceRect.height(),
             )
         } else {
-            ActivityOptions.makeScaleUpAnimation(
-                v,
-                0,
-                0,
-                v.width.coerceAtLeast(1),
-                v.height.coerceAtLeast(1),
-            )
+            ActivityOptions.makeBasic()
         }
         val options = Utilities.allowBGLaunch(rawOptions)
         if (Utilities.ATLEAST_T) {
             options.splashScreenStyle = SplashScreen.SPLASH_SCREEN_STYLE_ICON
         }
-        options.launchDisplayId = v.display?.displayId ?: Display.DEFAULT_DISPLAY
+        options.launchDisplayId = v?.display?.displayId ?: Display.DEFAULT_DISPLAY
         val callback = RunnableList()
         return ActivityOptionsWrapper(options, callback)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        TransitionDiagnostics.logLifecycle(this, "onStart")
     }
 
     override fun onPause() {
         homeRevealController.onActivityPaused()
         super.onPause()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        TransitionDiagnostics.logLifecycle(this, "onStop")
     }
 
     override fun onResume() {
@@ -549,12 +565,12 @@ class LawnchairLauncher : QuickstepLauncher() {
 
     override fun onStateSetStart(state: LauncherState) {
         super.onStateSetStart(state)
-        homeRevealController.onStateChanged(state)
+        homeRevealController.onStateChanged(state, isEnd = false)
     }
 
     override fun onStateSetEnd(state: LauncherState) {
         super.onStateSetEnd(state)
-        homeRevealController.onStateChanged(state)
+        homeRevealController.onStateChanged(state, isEnd = true)
         refreshPredictionContainersFromModel()
     }
 

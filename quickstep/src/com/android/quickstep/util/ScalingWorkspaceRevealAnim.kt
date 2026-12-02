@@ -61,13 +61,12 @@ class ScalingWorkspaceRevealAnim(
     playAlphaReveal: Boolean = true,
 ) {
     companion object {
-        private const val FADE_DURATION_MS = 160L
-        private const val SCALE_DURATION_MS = 380L
+        private const val FADE_DURATION_MS = 180L
+        private const val SCALE_DURATION_MS = 420L
         private const val MAX_ALPHA = 1f
-        // Start visible so interrupted or early frames never flash wallpaper-only blank homescreen.
-        private const val MIN_ALPHA = 0.78f
+        private const val MIN_ALPHA = 0f
         internal const val MAX_SIZE = 1f
-        internal const val MIN_SIZE = 0.945f
+        internal const val MIN_SIZE = 0.93f
 
         /**
          * Custom interpolator for both the home and wallpaper scaling. Necessary because EMPHASIZED

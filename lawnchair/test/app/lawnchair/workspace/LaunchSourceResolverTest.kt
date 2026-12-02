@@ -61,4 +61,24 @@ class LaunchSourceResolverTest {
             ),
         )
     }
+
+    @Test
+    fun launchAnimationModeParsesKnownAndUnknownPrefValues() {
+        assertEquals(
+            LaunchAnimationMode.SYSTEM_DEFAULT,
+            LaunchAnimationMode.fromPrefValue(null),
+        )
+        assertEquals(
+            LaunchAnimationMode.SYSTEM_DEFAULT,
+            LaunchAnimationMode.fromPrefValue("UNKNOWN_MODE"),
+        )
+        assertEquals(
+            LaunchAnimationMode.SYSTEM_DEFAULT,
+            LaunchAnimationMode.fromPrefValue("SYSTEM_DEFAULT"),
+        )
+        assertEquals(
+            LaunchAnimationMode.ICON_CLIP_REVEAL,
+            LaunchAnimationMode.fromPrefValue("ICON_CLIP_REVEAL"),
+        )
+    }
 }

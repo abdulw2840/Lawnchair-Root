@@ -27,7 +27,6 @@ import androidx.dynamicanimation.animation.SpringAnimation
 import androidx.dynamicanimation.animation.SpringForce
 import app.lawnchair.LawnchairLauncher
 import app.lawnchair.launcher
-import app.lawnchair.workspace.LaunchSourceResolver
 import com.android.app.animation.Interpolators
 import com.android.launcher3.AbstractFloatingView
 import com.android.launcher3.CellLayout
@@ -37,8 +36,6 @@ import com.android.launcher3.LauncherAnimUtils
 import com.android.launcher3.QuickstepTransitionManager.CONTENT_SCALE_DURATION
 import com.android.launcher3.R
 import com.android.launcher3.Utilities
-import com.android.launcher3.folder.FolderIcon
-import com.android.launcher3.model.data.ItemInfo
 import com.android.launcher3.statehandlers.DepthController
 import com.android.launcher3.util.Executors
 import com.android.launcher3.util.MultiPropertyFactory
@@ -68,7 +65,6 @@ class LawnchairFloatingSurfaceView @JvmOverloads constructor(
     private val mSurfaceView: SurfaceView = SurfaceView(context)
 
     private var mIcon: View? = null
-    private var mTargetItemInfo: ItemInfo? = null
     private var mIconBitmap: Bitmap? = null
     private var mContract: GestureNavContract? = null
 
@@ -88,7 +84,6 @@ class LawnchairFloatingSurfaceView @JvmOverloads constructor(
         mLauncher.viewCache.recycleView(R.layout.floating_surface_view, this)
         mContract = null
         mIcon = null
-        mTargetItemInfo = null
         mIsOpen = false
 
         // Remove after some time, to avoid flickering
@@ -264,37 +259,16 @@ class LawnchairFloatingSurfaceView @JvmOverloads constructor(
 
         synchronized(this) {
             val icon = getIcon()
-            val targetItem = if (icon is FolderIcon) {
-                LaunchSourceResolver.findClosingItemInFolder(
-                    icon,
-                    null,
-                    mContract?.componentName?.packageName,
-                    mContract?.user,
-                )
-            } else {
-                null
-            }
 
-            val iconChanged = mIcon !== icon || mTargetItemInfo !== targetItem
+            val iconChanged = mIcon !== icon
             if (iconChanged) {
                 setCurrentIconVisible(true)
                 mIcon = icon
-                mTargetItemInfo = targetItem
                 setCurrentIconVisible(false)
             }
 
             if (icon != null) {
-                val resolvedFolderSlot = targetItem != null && LaunchSourceResolver.resolveBoundsInDragLayer(
-                    mLauncher,
-                    icon,
-                    targetItem,
-                    false,
-                    mTmpPosition,
-                    mIconBounds,
-                )
-                if (!resolvedFolderSlot) {
-                    getLocationBoundsForView(mLauncher, icon, false, mTmpPosition, mIconBounds)
-                }
+                getLocationBoundsForView(mLauncher, icon, false, mTmpPosition, mIconBounds)
                 if (mTmpPosition != mIconPosition) {
                     mIconPosition.set(mTmpPosition)
                     updateSurfaceViewLayout()
@@ -339,38 +313,15 @@ class LawnchairFloatingSurfaceView @JvmOverloads constructor(
     }
 
     private fun drawIconOnBitmap() {
-        val icon = mIcon ?: return
-        if (mIconBounds.isEmpty) return
-        val bitmap = mIconBitmap ?: return
-        setCurrentIconVisible(true)
-        try {
-            val c = Canvas(bitmap)
-            c.drawColor(Color.TRANSPARENT, PorterDuff.Mode.CLEAR)
-            val targetItem = mTargetItemInfo
-            if (icon is FolderIcon && targetItem != null) {
-                val drawablePair = Utilities.getFullDrawable(
-                    mLauncher,
-                    targetItem,
-                    mIconBounds.width(),
-                    mIconBounds.height(),
-                    false,
-                )
-                val drawable = drawablePair?.first
-                if (drawable != null) {
-                    drawable.setBounds(0, 0, bitmap.width, bitmap.height)
-                    drawable.draw(c)
-                    drawablePair.second?.let { badge ->
-                        badge.setBounds(0, 0, bitmap.width, bitmap.height)
-                        badge.draw(c)
-                    }
-                    return
-                }
+        if (mIcon != null && !mIconBounds.isEmpty) {
+            setCurrentIconVisible(true)
+            try {
+                val c = Canvas(mIconBitmap!!)
+                c.translate(-mIconBounds.left.toFloat(), -mIconBounds.top.toFloat())
+                mIcon!!.draw(c)
+            } catch (t: Throwable) {
+                Log.e(this.javaClass.name, "drawIconOnBitmap: ", t)
             }
-            c.translate(-mIconBounds.left.toFloat(), -mIconBounds.top.toFloat())
-            icon.draw(c)
-        } catch (t: Throwable) {
-            Log.e(this.javaClass.name, "drawIconOnBitmap: ", t)
-        } finally {
             setCurrentIconVisible(false)
         }
     }
@@ -378,18 +329,18 @@ class LawnchairFloatingSurfaceView @JvmOverloads constructor(
     private fun bouncyIcon() {
         mIcon ?: return
 
-        val (startX, startY) = mIconPosition.left to mIconPosition.top - ((height * 0.12f) / 3f)
+        val (startX, startY) = mIconPosition.left to mIconPosition.top - ((height * 0.2f) / 3)
 
         listOf(
-            SpringAnimation(mIcon, DynamicAnimation.TRANSLATION_X, 0f).apply {
-                spring = SpringForce(0f).setStiffness(SpringForce.STIFFNESS_MEDIUM)
-                    .setDampingRatio(0.78f)
-                setStartVelocity((mIconPosition.left - startX) * 2f)
+            SpringAnimation(mIcon, DynamicAnimation.TRANSLATION_X, 1f).apply {
+                spring = SpringForce(1f).setStiffness(SpringForce.STIFFNESS_LOW)
+                    .setDampingRatio(SpringForce.DAMPING_RATIO_HIGH_BOUNCY)
+                setStartVelocity((mIconPosition.left - startX) * 2)
             },
-            SpringAnimation(mIcon, DynamicAnimation.TRANSLATION_Y, 0f).apply {
-                spring = SpringForce(0f).setStiffness(SpringForce.STIFFNESS_MEDIUM)
-                    .setDampingRatio(0.78f)
-                setStartVelocity((mIconPosition.top - startY) * 2.5f)
+            SpringAnimation(mIcon, DynamicAnimation.TRANSLATION_Y, 1f).apply {
+                spring = SpringForce(1f).setStiffness(SpringForce.STIFFNESS_LOW)
+                    .setDampingRatio(SpringForce.DAMPING_RATIO_HIGH_BOUNCY)
+                setStartVelocity((mIconPosition.top - startY) * 3)
             },
         ).forEach { it.start() }
     }
@@ -438,12 +389,8 @@ class LawnchairFloatingSurfaceView @JvmOverloads constructor(
     }
 
     private fun setCurrentIconVisible(isVisible: Boolean) {
-        val icon = mIcon ?: return
-        val targetItem = mTargetItemInfo
-        if (icon is FolderIcon && targetItem != null) {
-            icon.setHiddenDirectSlotItem(if (isVisible) null else targetItem)
-        } else {
-            setPropertiesVisible(icon, isVisible)
+        if (mIcon != null) {
+            setPropertiesVisible(mIcon, isVisible)
         }
     }
 

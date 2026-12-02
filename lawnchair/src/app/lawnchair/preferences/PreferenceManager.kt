@@ -213,6 +213,12 @@ class PreferenceManager @Inject constructor(
 
     val forceIconMonochrome = BoolPref("pref_forceIconMonochrome", false)
 
+    val launchAnimationMode = StringPref(
+        "pref_launchAnimationMode",
+        app.lawnchair.workspace.LaunchAnimationMode.SYSTEM_DEFAULT.name,
+    )
+    val transitionDiagnostics = BoolPref("pref_transitionDiagnostics", false)
+
     override fun close() {
         TODO("Not yet implemented")
     }

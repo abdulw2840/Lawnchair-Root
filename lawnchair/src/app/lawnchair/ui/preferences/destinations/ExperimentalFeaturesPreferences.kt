@@ -26,6 +26,7 @@ import app.lawnchair.ui.preferences.components.layout.PreferenceLayout
 import app.lawnchair.util.FileAccessManager
 import app.lawnchair.util.FileAccessState
 import app.lawnchair.util.isGestureNavContractCompatible
+import app.lawnchair.workspace.LaunchAnimationMode
 import com.android.launcher3.R
 import com.android.launcher3.Utilities
 import com.google.android.msdl.data.model.FeedbackLevel
@@ -122,6 +123,8 @@ fun ExperimentalFeaturesPreferences(
         }
 
         val enableGncAdapter = prefs.enableGnc.getAdapter()
+        val launchAnimationModeAdapter = prefs.launchAnimationMode.getAdapter()
+        val transitionDiagnosticsAdapter = prefs.transitionDiagnostics.getAdapter()
         val vibrationFeedbackLevelAdapter = prefs.vibrationFeedbackLevel.getAdapter()
 
         PreferenceGroup(
@@ -129,6 +132,23 @@ fun ExperimentalFeaturesPreferences(
             heading = stringResource(R.string.internal_label),
             description = stringResource(R.string.internal_description),
         ) {
+            ListPreference(
+                adapter = launchAnimationModeAdapter,
+                entries = listOf(
+                    ListPreferenceEntry(LaunchAnimationMode.SYSTEM_DEFAULT.name) {
+                        stringResource(R.string.launch_animation_mode_system_default)
+                    },
+                    ListPreferenceEntry(LaunchAnimationMode.ICON_CLIP_REVEAL.name) {
+                        stringResource(R.string.launch_animation_mode_icon_reveal)
+                    },
+                ),
+                label = stringResource(R.string.launch_animation_mode_label),
+            )
+            SwitchPreference(
+                adapter = transitionDiagnosticsAdapter,
+                label = stringResource(id = R.string.transition_diagnostics_label),
+                description = stringResource(id = R.string.transition_diagnostics_description),
+            )
             SwitchPreference(
                 adapter = enableGncAdapter,
                 label = stringResource(id = R.string.gesturenavcontract_label),

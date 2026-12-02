@@ -121,7 +121,7 @@ public class WorkspaceRevealAnim {
         scale.setInterpolator(Interpolators.EMPHASIZED_DECELERATE);
         mAnimators.play(scale);
 
-        ObjectAnimator alpha = ObjectAnimator.ofFloat(v, View.ALPHA, 0.80f, 1f);
+        ObjectAnimator alpha = ObjectAnimator.ofFloat(v, View.ALPHA, 0.35f, 1f);
         alpha.setDuration(DURATION_MS);
         alpha.setInterpolator(Interpolators.EMPHASIZED_DECELERATE);
         mAnimators.play(alpha);

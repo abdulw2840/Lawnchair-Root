@@ -13,8 +13,7 @@ import android.view.View
 import android.view.animation.PathInterpolator
 import app.lawnchair.LawnchairApp
 import app.lawnchair.LawnchairLauncher
-import app.lawnchair.views.FullScreenOverlayView
-import com.android.app.animation.Animations
+import com.android.launcher3.AbstractFloatingView
 import com.android.launcher3.BaseActivity.INVISIBLE_ALL
 import com.android.launcher3.CellLayout
 import com.android.launcher3.LauncherState
@@ -24,9 +23,9 @@ import com.android.launcher3.util.ScreenOnTracker
 import com.android.launcher3.views.FloatingIconViewCompanion
 
 /**
- * Coordinates home content visibility recovery, phone unlock reveal animations, and
- * non-Quickstep Home return settle transitions so Home never flashes wallpaper-only blank frames
- * and feels responsive on both Quickstep and legacy/OEM recents modes.
+ * Coordinates genuine phone-unlock workspace reveal animations and conditional,
+ * lifecycle-safe visibility recovery without interfering with native ROM/Android
+ * app-to-home closing transitions.
  */
 class HomeRevealController(
     private val launcher: LawnchairLauncher,
@@ -37,9 +36,7 @@ class HomeRevealController(
     private val animatedViews = ArrayList<View>()
 
     private var pendingUnlockRevealAtMs = 0L
-    private var wasPausedInBackground = false
     private var lastUnlockRevealPlayedAtMs = 0L
-    private var lastHomeSettlePlayedAtMs = 0L
 
     fun register() {
         val tracker = ScreenOnTracker.INSTANCE.get(launcher)
@@ -54,13 +51,13 @@ class HomeRevealController(
     }
 
     fun onActivityPaused() {
-        wasPausedInBackground = true
         val km = launcher.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
         val pm = launcher.getSystemService(Context.POWER_SERVICE) as? PowerManager
         if (km?.isKeyguardLocked == true || pm?.isInteractive == false) {
             pendingUnlockRevealAtMs = SystemClock.uptimeMillis()
         }
         cancelActiveReveal(restoreImmediately = true)
+        TransitionDiagnostics.logLifecycle(launcher, "onPause", "unlockPending=${pendingUnlockRevealAtMs > 0L}")
     }
 
     override fun onScreenOnChanged(isScreenOn: Boolean) {
@@ -74,34 +71,34 @@ class HomeRevealController(
         launcher.mainExecutor.execute {
             if (launcher.isDestroyed) return@execute
             pendingUnlockRevealAtMs = SystemClock.uptimeMillis()
-            maybePlayRevealIfResumed(isFromUserPresent = true)
+            TransitionDiagnostics.logLifecycle(launcher, "onUserPresent")
+            maybePlayUnlockRevealIfResumed(isFromUserPresent = true)
         }
     }
 
     fun onHomeNewIntent(hasGestureContract: Boolean) {
-        ensureHomeContentVisible(launcher, clearForceInvisible = true)
-        if (hasGestureContract) {
-            // System / GNC owns the closing morph; skip overlapping return settle.
-            wasPausedInBackground = false
-            return
+        TransitionDiagnostics.logLifecycle(launcher, "onNewIntent", "hasGnc=$hasGestureContract")
+        if (!hasGestureContract) {
+            recoverStuckHomeVisibilityIfNeeded("onNewIntent")
         }
-        maybePlayRevealIfResumed(isFromUserPresent = false)
+        maybePlayUnlockRevealIfResumed(isFromUserPresent = false)
     }
 
     fun onActivityResumed() {
-        ensureHomeContentVisible(launcher, clearForceInvisible = true)
-        maybePlayRevealIfResumed(isFromUserPresent = false)
+        TransitionDiagnostics.logLifecycle(launcher, "onResume")
+        recoverStuckHomeVisibilityIfNeeded("onResume")
+        maybePlayUnlockRevealIfResumed(isFromUserPresent = false)
     }
 
-    fun onStateChanged(state: LauncherState) {
+    fun onStateChanged(state: LauncherState, isEnd: Boolean) {
         if (state != LauncherState.NORMAL) {
             cancelActiveReveal(restoreImmediately = true)
-        } else {
-            ensureHomeContentVisible(launcher, clearForceInvisible = false)
+        } else if (isEnd) {
+            recoverStuckHomeVisibilityIfNeeded("onStateSetEnd")
         }
     }
 
-    private fun maybePlayRevealIfResumed(isFromUserPresent: Boolean) {
+    private fun maybePlayUnlockRevealIfResumed(isFromUserPresent: Boolean) {
         if (!launcher.hasBeenResumed() || !launcher.isStarted) return
         if (!launcher.isInState(LauncherState.NORMAL)) return
         if (!ValueAnimator.areAnimatorsEnabled()) return
@@ -109,28 +106,19 @@ class HomeRevealController(
         val km = launcher.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
         if (km?.isKeyguardLocked == true) return
         if (launcher.workspace?.isOverlayShown == true) return
+        if (launcher.stateManager.currentAnimation != null) return
 
         val now = SystemClock.uptimeMillis()
         val hasRecentUnlock = pendingUnlockRevealAtMs > 0L &&
             (now - pendingUnlockRevealAtMs) <= UNLOCK_PENDING_WINDOW_MS
-        if (hasRecentUnlock || isFromUserPresent) {
-            pendingUnlockRevealAtMs = 0L
-            wasPausedInBackground = false
-            if (now - lastUnlockRevealPlayedAtMs >= REVEAL_COOLDOWN_MS) {
-                lastUnlockRevealPlayedAtMs = now
-                playUnlockReveal()
-            }
+        if (!hasRecentUnlock && !isFromUserPresent) {
             return
         }
 
-        if (!LawnchairApp.isRecentsEnabled && wasPausedInBackground) {
-            wasPausedInBackground = false
-            if (now - lastHomeSettlePlayedAtMs >= REVEAL_COOLDOWN_MS &&
-                now - lastUnlockRevealPlayedAtMs >= REVEAL_COOLDOWN_MS
-            ) {
-                lastHomeSettlePlayedAtMs = now
-                playHomeReturnSettle()
-            }
+        pendingUnlockRevealAtMs = 0L
+        if (now - lastUnlockRevealPlayedAtMs >= REVEAL_COOLDOWN_MS) {
+            lastUnlockRevealPlayedAtMs = now
+            playUnlockReveal()
         }
     }
 
@@ -140,7 +128,7 @@ class HomeRevealController(
         val currentPage = workspace.getChildAt(workspace.currentPage) as? CellLayout
 
         cancelActiveReveal(restoreImmediately = true)
-        ensureHomeContentVisible(launcher, clearForceInvisible = false)
+        recoverStuckHomeVisibilityIfNeeded("unlockReveal")
 
         val set = AnimatorSet()
         val tracked = ArrayList<View>()
@@ -171,39 +159,8 @@ class HomeRevealController(
             set.play(anim)
         }
 
+        TransitionDiagnostics.logRecovery(launcher, "playUnlockReveal", "targets=${items.size}")
         launchTrackedReveal(set, tracked)
-    }
-
-    private fun playHomeReturnSettle() {
-        val workspace = launcher.workspace ?: return
-        val hotseat = launcher.hotseat ?: return
-        val currentPage = workspace.getChildAt(workspace.currentPage) as? CellLayout
-
-        cancelActiveReveal(restoreImmediately = true)
-        ensureHomeContentVisible(launcher, clearForceInvisible = false)
-
-        val containers = listOfNotNull(
-            currentPage?.shortcutsAndWidgets,
-            hotseat,
-        )
-        if (containers.isEmpty()) return
-
-        workspace.setPivotToScaleWithSelf(hotseat)
-        val set = AnimatorSet()
-        containers.forEach { view ->
-            Animations.cancelOngoingAnimation(view)
-            view.scaleX = HOME_SETTLE_START_SCALE
-            view.scaleY = HOME_SETTLE_START_SCALE
-            view.alpha = HOME_SETTLE_START_ALPHA
-            set.playTogether(
-                ObjectAnimator.ofFloat(view, View.SCALE_X, HOME_SETTLE_START_SCALE, 1f),
-                ObjectAnimator.ofFloat(view, View.SCALE_Y, HOME_SETTLE_START_SCALE, 1f),
-                ObjectAnimator.ofFloat(view, View.ALPHA, HOME_SETTLE_START_ALPHA, 1f),
-            )
-        }
-        set.duration = HOME_SETTLE_DURATION_MS
-        set.interpolator = UNLOCK_INTERPOLATOR
-        launchTrackedReveal(set, containers)
     }
 
     private fun launchTrackedReveal(set: AnimatorSet, views: List<View>) {
@@ -212,14 +169,14 @@ class HomeRevealController(
         set.addListener(
             object : AnimatorListenerAdapter() {
                 override fun onAnimationCancel(animation: Animator) {
-                    restoreAnimatedViews(views)
+                    restoreOwnedRevealViews(views)
                     if (activeRevealAnimator === set) {
                         activeRevealAnimator = null
                     }
                 }
 
                 override fun onAnimationEnd(animation: Animator) {
-                    restoreAnimatedViews(views)
+                    restoreOwnedRevealViews(views)
                     if (activeRevealAnimator === set) {
                         activeRevealAnimator = null
                     }
@@ -235,11 +192,11 @@ class HomeRevealController(
         activeRevealAnimator = null
         current.cancel()
         if (restoreImmediately && animatedViews.isNotEmpty()) {
-            restoreAnimatedViews(animatedViews.toList())
+            restoreOwnedRevealViews(animatedViews.toList())
         }
     }
 
-    private fun restoreAnimatedViews(views: List<View>) {
+    private fun restoreOwnedRevealViews(views: List<View>) {
         views.forEach { v ->
             v.scaleX = 1f
             v.scaleY = 1f
@@ -247,6 +204,90 @@ class HomeRevealController(
             v.alpha = 1f
         }
         animatedViews.removeAll(views.toSet())
+    }
+
+    private fun recoverStuckHomeVisibilityIfNeeded(trigger: String) {
+        if (!launcher.isInState(LauncherState.NORMAL)) return
+        if (activeRevealAnimator != null) return
+        if (launcher.stateManager.currentAnimation != null) return
+        val activeIconSurface = AbstractFloatingView.getTopOpenViewWithType(
+            launcher,
+            AbstractFloatingView.TYPE_ICON_SURFACE,
+        )
+        if (activeIconSurface != null) return
+
+        var recoveredFlags = false
+        if (!LawnchairApp.isRecentsEnabled && launcher.isForceInvisible) {
+            launcher.clearForceInvisibleFlag(INVISIBLE_ALL)
+            launcher.resumeExpensiveViewUpdates()
+            recoveredFlags = true
+        }
+
+        val workspace = launcher.workspace
+        val hotseat = launcher.hotseat
+        var recoveredContainers = false
+        var needsStateReapply = false
+
+        if (workspace != null && (workspace.visibility != View.VISIBLE || workspace.alpha <= 0f)) {
+            workspace.visibility = View.VISIBLE
+            workspace.alpha = 1f
+            recoveredContainers = true
+            needsStateReapply = true
+        }
+
+        val currentPage = workspace?.getChildAt(workspace.currentPage) as? CellLayout
+        val pageContainer = currentPage?.shortcutsAndWidgets
+        if (pageContainer != null && (pageContainer.visibility != View.VISIBLE || pageContainer.alpha <= 0f)) {
+            pageContainer.visibility = View.VISIBLE
+            pageContainer.alpha = 1f
+            recoveredContainers = true
+            needsStateReapply = true
+        }
+
+        if (hotseat != null && (hotseat.visibility != View.VISIBLE || hotseat.alpha <= 0f)) {
+            hotseat.visibility = View.VISIBLE
+            hotseat.alpha = 1f
+            recoveredContainers = true
+            needsStateReapply = true
+        }
+
+        var restoredSlots = 0
+        if (pageContainer != null) {
+            restoredSlots += restoreStuckFolderSlotsAndHiddenIcons(pageContainer)
+        }
+        hotseat?.shortcutsAndWidgets?.let {
+            restoredSlots += restoreStuckFolderSlotsAndHiddenIcons(it)
+        }
+
+        if (needsStateReapply) {
+            launcher.stateManager.reapplyState()
+        }
+
+        if (recoveredFlags || recoveredContainers || restoredSlots > 0) {
+            TransitionDiagnostics.logRecovery(
+                launcher,
+                action = "recoverStuckHome",
+                detail = "trigger=$trigger flags=$recoveredFlags containers=$recoveredContainers slotsOrHidden=$restoredSlots",
+            )
+        }
+    }
+
+    private fun restoreStuckFolderSlotsAndHiddenIcons(
+        container: com.android.launcher3.ShortcutAndWidgetContainer,
+    ): Int {
+        var restored = 0
+        for (i in 0 until container.childCount) {
+            val child = container.getChildAt(i) ?: continue
+            if (child is FolderIcon && child.hiddenDirectSlotIndex != -1) {
+                child.clearHiddenDirectSlotItem()
+                restored++
+            }
+            if (child.visibility == View.INVISIBLE && child.alpha > 0f) {
+                FloatingIconViewCompanion.setPropertiesVisible(child, true)
+                restored++
+            }
+        }
+        return restored
     }
 
     private data class RevealTarget(
@@ -271,7 +312,6 @@ class HomeRevealController(
                 val lp = child.layoutParams as? CellLayoutLayoutParams
                 val row = lp?.cellY ?: 0
                 val normalizedRow = (row.toFloat() / maxRow).coerceIn(0f, 1f)
-                // Edge/top rows gently lead inward toward center settle.
                 val startScale = 0.90f + 0.04f * normalizedRow
                 val delayMs = (row * 16L).coerceAtMost(84L)
                 targets.add(
@@ -304,96 +344,7 @@ class HomeRevealController(
         private const val UNLOCK_PENDING_WINDOW_MS = 3000L
         private const val REVEAL_COOLDOWN_MS = 550L
         private const val UNLOCK_REVEAL_DURATION_MS = 380L
-        private const val HOME_SETTLE_DURATION_MS = 220L
-        private const val HOME_SETTLE_START_SCALE = 0.96f
-        private const val HOME_SETTLE_START_ALPHA = 0.88f
 
         private val UNLOCK_INTERPOLATOR = PathInterpolator(0.18f, 0.9f, 0.25f, 1f)
-
-        /**
-         * Unconditionally ensures workspace, hotseat, current page items, and folder slots are
-         * visible at normal alpha so interrupted transitions or Home presses never show blank wallpaper.
-         */
-        @JvmStatic
-        fun ensureHomeContentVisible(
-            launcher: LawnchairLauncher,
-            clearForceInvisible: Boolean,
-        ) {
-            if (clearForceInvisible) {
-                launcher.clearForceInvisibleFlag(INVISIBLE_ALL)
-                launcher.resumeExpensiveViewUpdates()
-            }
-
-            if (!launcher.isInState(LauncherState.NORMAL)) return
-
-            val dragLayer = launcher.dragLayer
-            for (i in dragLayer.childCount - 1 downTo 0) {
-                if (dragLayer.getChildAt(i) is FullScreenOverlayView) {
-                    dragLayer.removeViewAt(i)
-                }
-            }
-
-            val workspace = launcher.workspace
-            val hotseat = launcher.hotseat
-            var needsStateReapply = false
-
-            if (workspace != null) {
-                if (workspace.visibility != View.VISIBLE) {
-                    workspace.visibility = View.VISIBLE
-                    needsStateReapply = true
-                }
-                if (workspace.alpha < 1f) {
-                    workspace.alpha = 1f
-                    needsStateReapply = true
-                }
-                if (workspace.scaleX == 0f || workspace.scaleY == 0f) {
-                    workspace.scaleX = 1f
-                    workspace.scaleY = 1f
-                }
-
-                val currentPage = workspace.getChildAt(workspace.currentPage) as? CellLayout
-                val container = currentPage?.shortcutsAndWidgets
-                if (container != null) {
-                    if (container.visibility != View.VISIBLE) container.visibility = View.VISIBLE
-                    if (container.alpha < 1f) {
-                        container.alpha = 1f
-                        needsStateReapply = true
-                    }
-                    restoreChildrenVisibility(container)
-                }
-            }
-
-            if (hotseat != null) {
-                if (hotseat.visibility != View.VISIBLE) {
-                    hotseat.visibility = View.VISIBLE
-                    needsStateReapply = true
-                }
-                if (hotseat.alpha < 1f) {
-                    hotseat.alpha = 1f
-                    needsStateReapply = true
-                }
-                hotseat.shortcutsAndWidgets?.let { restoreChildrenVisibility(it) }
-            }
-
-            if (needsStateReapply) {
-                launcher.stateManager.reapplyState()
-            }
-        }
-
-        private fun restoreChildrenVisibility(container: com.android.launcher3.ShortcutAndWidgetContainer) {
-            for (i in 0 until container.childCount) {
-                val child = container.getChildAt(i) ?: continue
-                if (child is FolderIcon) {
-                    child.clearHiddenDirectSlotItem()
-                }
-                FloatingIconViewCompanion.setPropertiesVisible(child, true)
-                if (child.visibility != View.VISIBLE) {
-                    child.visibility = View.VISIBLE
-                }
-                if (child.alpha < 1f) {
-                    child.alpha = 1f
-                }
-            }
-        }
     }
 }
