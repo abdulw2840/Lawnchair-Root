@@ -46,6 +46,7 @@ class WeatherProvider(context: Context) :
     private val prefs2 = PreferenceManager2.getInstance(context)
     private val refreshTrigger = MutableStateFlow(0)
     private var lastFetchedTrigger = 0
+
     @Volatile
     private var skipNextFetch = false
 
