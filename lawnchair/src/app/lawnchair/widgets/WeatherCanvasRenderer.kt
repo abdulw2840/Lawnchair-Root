@@ -42,6 +42,7 @@ object WeatherCanvasRenderer {
         }
         val sunColor = when (themeStyle) {
             WidgetThemeStyle.MONOCHROME -> monoInk
+
             WidgetThemeStyle.MATERIAL_YOU -> Color.rgb(255, 193, 48).let { warm ->
                 if (palette != null && !isDark) ColorUtils.blendARGB(warm, palette.tertiary, 0.25f) else warm
             }
@@ -55,6 +56,7 @@ object WeatherCanvasRenderer {
         }
         val cloudColor = when (themeStyle) {
             WidgetThemeStyle.MONOCHROME -> ColorUtils.setAlphaComponent(monoInk, if (isDark || forceLightOnDarkBg) 232 else 220)
+
             WidgetThemeStyle.MATERIAL_YOU -> when {
                 palette == null -> if (isDark) Color.rgb(220, 226, 238) else Color.rgb(112, 126, 148)
                 isDark -> ColorUtils.blendARGB(palette.onSurface, palette.primary, 0.25f)

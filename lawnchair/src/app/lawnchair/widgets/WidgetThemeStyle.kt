@@ -5,6 +5,7 @@ import android.content.res.Configuration
 import android.os.Build
 import androidx.core.content.ContextCompat
 import app.lawnchair.theme.ThemeProvider
+import app.lawnchair.theme.toAndroidColor
 
 /**
  * Shared visual theme variants across custom Launcher widgets (Ringer Mode and Weather).
@@ -86,39 +87,39 @@ data class WidgetMaterialYouPalette(
             val scheme = ThemeProvider.INSTANCE.get(context).colorScheme
             return if (isDark) {
                 WidgetMaterialYouPalette(
-                    surface = scheme.neutral1[900] ?: -0xededeb,
-                    surfaceVariant = scheme.neutral2[800] ?: -0xdad9d5,
-                    cardElevated = scheme.neutral2[700] ?: -0xc5c4c0,
-                    outline = scheme.neutral2[600] ?: -0x9a9995,
-                    primary = scheme.accent1[200] ?: -0x4d2a01,
-                    onPrimary = scheme.accent1[900] ?: -0xf0e0d0,
-                    primaryContainer = scheme.accent1[700] ?: -0xc09050,
-                    onPrimaryContainer = scheme.accent1[100] ?: -0x1d1001,
-                    secondary = scheme.accent2[200] ?: -0x4d3a20,
-                    onSecondary = scheme.accent2[900] ?: -0xf0e5e0,
-                    secondaryContainer = scheme.accent2[700] ?: -0xc09a80,
-                    tertiary = scheme.accent3[200] ?: -0x2d3a40,
-                    onTertiary = scheme.accent3[900] ?: -0xf0f0f0,
-                    onSurface = scheme.neutral1[50] ?: -0x0d0d0b,
-                    onSurfaceVariant = scheme.neutral2[200] ?: -0x383630,
+                    surface = scheme.neutral1[900]?.toAndroidColor() ?: -0xededeb,
+                    surfaceVariant = scheme.neutral2[800]?.toAndroidColor() ?: -0xdad9d5,
+                    cardElevated = scheme.neutral2[700]?.toAndroidColor() ?: -0xc5c4c0,
+                    outline = scheme.neutral2[600]?.toAndroidColor() ?: -0x9a9995,
+                    primary = scheme.accent1[200]?.toAndroidColor() ?: -0x4d2a01,
+                    onPrimary = scheme.accent1[900]?.toAndroidColor() ?: -0xf0e0d0,
+                    primaryContainer = scheme.accent1[700]?.toAndroidColor() ?: -0xc09050,
+                    onPrimaryContainer = scheme.accent1[100]?.toAndroidColor() ?: -0x1d1001,
+                    secondary = scheme.accent2[200]?.toAndroidColor() ?: -0x4d3a20,
+                    onSecondary = scheme.accent2[900]?.toAndroidColor() ?: -0xf0e5e0,
+                    secondaryContainer = scheme.accent2[700]?.toAndroidColor() ?: -0xc09a80,
+                    tertiary = scheme.accent3[200]?.toAndroidColor() ?: -0x2d3a40,
+                    onTertiary = scheme.accent3[900]?.toAndroidColor() ?: -0xf0f0f0,
+                    onSurface = scheme.neutral1[50]?.toAndroidColor() ?: -0x0d0d0b,
+                    onSurfaceVariant = scheme.neutral2[200]?.toAndroidColor() ?: -0x383630,
                 )
             } else {
                 WidgetMaterialYouPalette(
-                    surface = scheme.neutral1[50] ?: -0x0d0d0b,
-                    surfaceVariant = scheme.neutral2[100] ?: -0x191815,
-                    cardElevated = scheme.neutral2[50] ?: -0x0a0a08,
-                    outline = scheme.neutral2[200] ?: -0x32302c,
-                    primary = scheme.accent1[600] ?: -0xc57505,
+                    surface = scheme.neutral1[50]?.toAndroidColor() ?: -0x0d0d0b,
+                    surfaceVariant = scheme.neutral2[100]?.toAndroidColor() ?: -0x191815,
+                    cardElevated = scheme.neutral2[50]?.toAndroidColor() ?: -0x0a0a08,
+                    outline = scheme.neutral2[200]?.toAndroidColor() ?: -0x32302c,
+                    primary = scheme.accent1[600]?.toAndroidColor() ?: -0xc57505,
                     onPrimary = -0x1,
-                    primaryContainer = scheme.accent1[100] ?: -0x1d1001,
-                    onPrimaryContainer = scheme.accent1[900] ?: -0xf0e0d0,
-                    secondary = scheme.accent2[600] ?: -0xb08060,
+                    primaryContainer = scheme.accent1[100]?.toAndroidColor() ?: -0x1d1001,
+                    onPrimaryContainer = scheme.accent1[900]?.toAndroidColor() ?: -0xf0e0d0,
+                    secondary = scheme.accent2[600]?.toAndroidColor() ?: -0xb08060,
                     onSecondary = -0x1,
-                    secondaryContainer = scheme.accent2[100] ?: -0x1f1916,
-                    tertiary = scheme.accent3[600] ?: -0x9080b0,
+                    secondaryContainer = scheme.accent2[100]?.toAndroidColor() ?: -0x1f1916,
+                    tertiary = scheme.accent3[600]?.toAndroidColor() ?: -0x9080b0,
                     onTertiary = -0x1,
-                    onSurface = scheme.neutral1[900] ?: -0xe7e6e2,
-                    onSurfaceVariant = scheme.neutral2[700] ?: -0xb9b8b4,
+                    onSurface = scheme.neutral1[900]?.toAndroidColor() ?: -0xe7e6e2,
+                    onSurfaceVariant = scheme.neutral2[700]?.toAndroidColor() ?: -0xb9b8b4,
                 )
             }
         }
