@@ -104,7 +104,7 @@ public class ListenableHostView extends LauncherAppWidgetHostView {
 
     @Override
     public void requestDisallowInterceptTouchEvent(boolean disallowIntercept) {
-        if (mIsCustomRingerWidget && disallowIntercept) {
+        if (mRingerWidgetStyle != null && disallowIntercept) {
             cancelLongPress();
         }
         super.requestDisallowInterceptTouchEvent(disallowIntercept);
