@@ -105,4 +105,15 @@
     <color name="surface_variant_light">@color/system_neutral2_100</color>
 
     <color name="accent_primary_device_default">@color/system_accent1_100</color>
+
+    <!-- Material You Widget Palette (Light) -->
+    <color name="widget_you_surface">@color/system_neutral1_50</color>
+    <color name="widget_you_surface_variant">@color/system_neutral2_100</color>
+    <color name="widget_you_primary">@color/system_accent1_600</color>
+    <color name="widget_you_on_primary">@color/system_neutral1_0</color>
+    <color name="widget_you_primary_container">@color/system_accent1_100</color>
+    <color name="widget_you_on_primary_container">@color/system_accent1_900</color>
+    <color name="widget_you_on_surface">@color/system_neutral1_900</color>
+    <color name="widget_you_on_surface_variant">@color/system_neutral2_700</color>
+    <color name="widget_you_outline">@color/system_neutral2_200</color>
 </resources>

@@ -12,20 +12,27 @@ import app.lawnchair.smartspace.model.SmartspaceScores
 import app.lawnchair.smartspace.model.SmartspaceTarget
 import app.lawnchair.ui.preferences.PreferenceActivity
 import app.lawnchair.ui.preferences.navigation.Smartspace
+import app.lawnchair.widgets.WeatherFormatter
 import com.android.launcher3.R
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.roundToInt
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
@@ -76,10 +83,7 @@ class WeatherProvider(context: Context) :
                     lastFetchedTrigger = trigger
                     val result = fetchWeather(city)
                     if (result != null) {
-                        prefs2.smartspaceWeatherTemp.set(result.tempText)
-                        prefs2.smartspaceWeatherDesc.set(result.descText)
-                        prefs2.smartspaceWeatherCode.set(result.code)
-                        prefs2.smartspaceWeatherIsDay.set(result.isDay)
+                        persistWeatherResult(prefs2, result)
                         emit(listOf(buildTarget("${result.tempText} • ${result.descText}", result.code, result.isDay)))
                     } else if (cachedTemp.isEmpty()) {
                         emit(listOf(buildTarget(city, 0, cachedIsDay)))
@@ -112,6 +116,7 @@ class WeatherProvider(context: Context) :
                 icon = Icon.createWithResource(context, iconRes),
                 onClick = Runnable {
                     refreshNow()
+                    triggerImmediateRefresh(context)
                     Handler(Looper.getMainLooper()).post {
                         Toast.makeText(
                             context,
@@ -135,73 +140,187 @@ class WeatherProvider(context: Context) :
         val descText: String,
         val code: Int,
         val isDay: Boolean,
+        val conditionLabel: String,
+        val resolvedCity: String,
+        val highTemp: String,
+        val lowTemp: String,
+        val feelsLike: String,
+        val humidity: String,
+        val forecastEncoded: String,
     )
 
-    private suspend fun fetchWeather(city: String): WeatherResult? = withContext(Dispatchers.IO) {
-        runCatching {
-            val encoded = URLEncoder.encode(city, "UTF-8")
-            val geoJson = httpGet(
-                "https://geocoding-api.open-meteo.com/v1/search?name=$encoded&count=1&language=en&format=json",
-            )
-            val results = JSONObject(geoJson).optJSONArray("results") ?: return@withContext null
-            if (results.length() == 0) return@withContext null
+    companion object {
+        private val refreshScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        private val refreshingFlag = AtomicBoolean(false)
+        private val _isRefreshing = MutableStateFlow(false)
+        val isRefreshing: StateFlow<Boolean> = _isRefreshing.asStateFlow()
 
-            val first = results.getJSONObject(0)
-            val lat = first.getDouble("latitude")
-            val lon = first.getDouble("longitude")
-            val resolvedName = first.optString("name", city)
+        /**
+         * Triggers an immediate weather refresh for widgets even when At a Glance / Smartspace
+         * collectors are inactive.
+         */
+        @JvmStatic
+        @JvmOverloads
+        fun triggerImmediateRefresh(
+            context: Context,
+            showToastFeedback: Boolean = false,
+            onFinished: ((Boolean) -> Unit)? = null,
+        ) {
+            val appCtx = context.applicationContext
+            val prefs2 = PreferenceManager2.getInstance(appCtx)
+            val city = prefs2.smartspaceWeatherCity.firstCached().trim()
+            if (city.isEmpty()) {
+                onFinished?.invoke(false)
+                return
+            }
 
-            val weatherJson = httpGet(
-                "https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon&current=temperature_2m,weather_code,is_day&timezone=auto",
-            )
-            val current = JSONObject(weatherJson).getJSONObject("current")
-            val temp = current.getDouble("temperature_2m").roundToInt()
-            val code = current.optInt("weather_code", 0)
-            val isDay = current.optInt("is_day", 1) == 1
+            SmartspaceProvider.INSTANCE.get(appCtx).dataSources
+                .filterIsInstance<WeatherProvider>()
+                .firstOrNull()
+                ?.refreshNow()
 
-            WeatherResult(
-                tempText = "$temp°C",
-                descText = "$resolvedName • ${wmoToLabel(code)}",
-                code = code,
-                isDay = isDay,
-            )
-        }.getOrNull()
-    }
+            if (!refreshingFlag.compareAndSet(false, true)) {
+                return
+            }
+            _isRefreshing.value = true
 
-    private fun httpGet(urlStr: String): String {
-        val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
-            connectTimeout = 8000
-            readTimeout = 8000
-            requestMethod = "GET"
+            refreshScope.launch {
+                val success = try {
+                    val result = fetchWeather(city)
+                    if (result != null) {
+                        persistWeatherResult(prefs2, result)
+                        true
+                    } else {
+                        false
+                    }
+                } catch (_: Throwable) {
+                    false
+                } finally {
+                    _isRefreshing.value = false
+                    refreshingFlag.set(false)
+                }
+
+                Handler(Looper.getMainLooper()).post {
+                    if (showToastFeedback) {
+                        val msgRes = if (success) {
+                            R.string.weather_widget_updated
+                        } else {
+                            R.string.weather_widget_refresh_failed
+                        }
+                        Toast.makeText(appCtx, msgRes, Toast.LENGTH_SHORT).show()
+                    }
+                    onFinished?.invoke(success)
+                }
+            }
         }
-        return try {
-            conn.inputStream.bufferedReader().use { it.readText() }
-        } finally {
-            conn.disconnect()
+
+        private suspend fun persistWeatherResult(prefs2: PreferenceManager2, result: WeatherResult) {
+            prefs2.smartspaceWeatherTemp.set(result.tempText)
+            prefs2.smartspaceWeatherDesc.set(result.descText)
+            prefs2.smartspaceWeatherCode.set(result.code)
+            prefs2.smartspaceWeatherIsDay.set(result.isDay)
+            prefs2.smartspaceWeatherCondition.set(result.conditionLabel)
+            prefs2.smartspaceWeatherResolvedCity.set(result.resolvedCity)
+            prefs2.smartspaceWeatherHighTemp.set(result.highTemp)
+            prefs2.smartspaceWeatherLowTemp.set(result.lowTemp)
+            prefs2.smartspaceWeatherFeelsLike.set(result.feelsLike)
+            prefs2.smartspaceWeatherHumidity.set(result.humidity)
+            prefs2.smartspaceWeatherForecast.set(result.forecastEncoded)
         }
-    }
 
-    private fun wmoToLabel(code: Int): String = when (code) {
-        0 -> "Clear"
-        1, 2 -> "Partly Cloudy"
-        3 -> "Overcast"
-        45, 48 -> "Fog"
-        51, 53, 55, 56, 57 -> "Drizzle"
-        61, 63, 65, 66, 67 -> "Rain"
-        71, 73, 75, 77 -> "Snow"
-        80, 81, 82 -> "Showers"
-        85, 86 -> "Snow Showers"
-        95, 96, 99 -> "Thunderstorm"
-        else -> "Fair"
-    }
+        private suspend fun fetchWeather(city: String): WeatherResult? = withContext(Dispatchers.IO) {
+            runCatching {
+                val encoded = URLEncoder.encode(city, "UTF-8")
+                val geoJson = httpGet(
+                    "https://geocoding-api.open-meteo.com/v1/search?name=$encoded&count=1&language=en&format=json",
+                )
+                val results = JSONObject(geoJson).optJSONArray("results") ?: return@withContext null
+                if (results.length() == 0) return@withContext null
 
-    private fun wmoToIconRes(code: Int, isDay: Boolean): Int = when (code) {
-        0 -> if (isDay) R.drawable.ic_weather_sun else R.drawable.ic_weather_moon
-        1, 2 -> if (isDay) R.drawable.ic_weather_partly_cloudy else R.drawable.ic_weather_partly_cloudy_night
-        3, 45, 48 -> R.drawable.ic_weather_cloud
-        51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82 -> R.drawable.ic_weather_rain
-        71, 73, 75, 77, 85, 86 -> R.drawable.ic_ac_unit
-        95, 96, 99 -> R.drawable.ic_weather_storm
-        else -> if (isDay) R.drawable.ic_weather_sun else R.drawable.ic_weather_moon
+                val first = results.getJSONObject(0)
+                val lat = first.getDouble("latitude")
+                val lon = first.getDouble("longitude")
+                val resolvedName = first.optString("name", city).ifBlank { city }
+
+                val weatherJson = httpGet(
+                    "https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min&forecast_days=4&timezone=auto",
+                )
+                val root = JSONObject(weatherJson)
+                val current = root.getJSONObject("current")
+                val temp = current.getDouble("temperature_2m").roundToInt()
+                val code = current.optInt("weather_code", 0)
+                val isDay = current.optInt("is_day", 1) == 1
+                val feelsLikeVal = current.optDouble("apparent_temperature", temp.toDouble()).roundToInt()
+                val humidityVal = current.optInt("relative_humidity_2m", -1)
+                val condition = WeatherFormatter.wmoToConditionLabel(code, isDay)
+
+                val daily = root.optJSONObject("daily")
+                val forecastList = ArrayList<WeatherFormatter.ForecastDay>(4)
+                var todayHigh = ""
+                var todayLow = ""
+                if (daily != null) {
+                    val times = daily.optJSONArray("time")
+                    val codes = daily.optJSONArray("weather_code")
+                    val maxTemps = daily.optJSONArray("temperature_2m_max")
+                    val minTemps = daily.optJSONArray("temperature_2m_min")
+                    val count = times?.length() ?: 0
+                    for (i in 0 until count.coerceAtMost(4)) {
+                        val maxStr = "${maxTemps?.optDouble(i)?.roundToInt() ?: temp}°"
+                        val minStr = "${minTemps?.optDouble(i)?.roundToInt() ?: temp}°"
+                        if (i == 0) {
+                            todayHigh = maxStr
+                            todayLow = minStr
+                        }
+                        val label = WeatherFormatter.formatDayLabel(times?.optString(i).orEmpty(), i)
+                        val dayCode = codes?.optInt(i, code) ?: code
+                        forecastList.add(
+                            WeatherFormatter.ForecastDay(
+                                dayLabel = label,
+                                wmoCode = dayCode,
+                                highTemp = maxStr,
+                                lowTemp = minStr,
+                            ),
+                        )
+                    }
+                }
+
+                WeatherResult(
+                    tempText = "$temp°C",
+                    descText = "$resolvedName • $condition",
+                    code = code,
+                    isDay = isDay,
+                    conditionLabel = condition,
+                    resolvedCity = resolvedName,
+                    highTemp = todayHigh,
+                    lowTemp = todayLow,
+                    feelsLike = "$feelsLikeVal°",
+                    humidity = if (humidityVal >= 0) "$humidityVal%" else "",
+                    forecastEncoded = WeatherFormatter.encodeForecast(forecastList),
+                )
+            }.getOrNull()
+        }
+
+        private fun httpGet(urlStr: String): String {
+            val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
+                connectTimeout = 8000
+                readTimeout = 8000
+                requestMethod = "GET"
+            }
+            return try {
+                conn.inputStream.bufferedReader().use { it.readText() }
+            } finally {
+                conn.disconnect()
+            }
+        }
+
+        private fun wmoToIconRes(code: Int, isDay: Boolean): Int = when (code) {
+            0 -> if (isDay) R.drawable.ic_weather_sun else R.drawable.ic_weather_moon
+            1, 2 -> if (isDay) R.drawable.ic_weather_partly_cloudy else R.drawable.ic_weather_partly_cloudy_night
+            3, 45, 48 -> R.drawable.ic_weather_cloud
+            51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82 -> R.drawable.ic_weather_rain
+            71, 73, 75, 77, 85, 86 -> R.drawable.ic_ac_unit
+            95, 96, 99 -> R.drawable.ic_weather_storm
+            else -> if (isDay) R.drawable.ic_weather_sun else R.drawable.ic_weather_moon
+        }
     }
 }

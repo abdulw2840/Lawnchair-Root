@@ -44,7 +44,7 @@ class RingerModePillView @JvmOverloads constructor(
     defStyleAttr: Int = 0,
 ) : View(context, attrs, defStyleAttr) {
 
-    private var monochrome: Boolean = false
+    private var themeStyle: WidgetThemeStyle = WidgetThemeStyle.COLOR
     private var coroutineScope: CoroutineScope? = null
     private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop.toFloat()
 
@@ -104,8 +104,12 @@ class RingerModePillView @JvmOverloads constructor(
     }
 
     fun setMonochrome(enabled: Boolean) {
-        if (monochrome != enabled) {
-            monochrome = enabled
+        setThemeStyle(if (enabled) WidgetThemeStyle.MONOCHROME else WidgetThemeStyle.COLOR)
+    }
+
+    fun setThemeStyle(style: WidgetThemeStyle) {
+        if (themeStyle != style) {
+            themeStyle = style
             invalidate()
         }
     }
@@ -281,14 +285,27 @@ class RingerModePillView @JvmOverloads constructor(
 
         val nightMask = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
         val isDark = nightMask == Configuration.UI_MODE_NIGHT_YES
+        val palette = if (themeStyle == WidgetThemeStyle.MATERIAL_YOU) {
+            WidgetMaterialYouPalette.resolve(context)
+        } else {
+            null
+        }
 
-        // Nothing OS matte monochrome capsule surface
-        pillBgPaint.color = if (isDark) Color.rgb(24, 25, 29) else Color.rgb(244, 245, 247)
+        // Capsule surface
+        pillBgPaint.color = when {
+            palette != null -> palette.surface
+            isDark -> Color.rgb(24, 25, 29)
+            else -> Color.rgb(244, 245, 247)
+        }
         val cornerRadius = pillHeight / 2f
         canvas.drawRoundRect(pillRect, cornerRadius, cornerRadius, pillBgPaint)
 
         pillStrokePaint.strokeWidth = 1f * density
-        pillStrokePaint.color = if (isDark) Color.argb(46, 255, 255, 255) else Color.argb(30, 0, 0, 0)
+        pillStrokePaint.color = when {
+            palette != null -> ColorUtils.setAlphaComponent(palette.outline, if (isDark) 96 else 110)
+            isDark -> Color.argb(46, 255, 255, 255)
+            else -> Color.argb(30, 0, 0, 0)
+        }
         canvas.drawRoundRect(pillRect, cornerRadius, cornerRadius, pillStrokePaint)
 
         val slotPadding = 4.5f * density
@@ -298,22 +315,30 @@ class RingerModePillView @JvmOverloads constructor(
         val centersEnd = pillRect.right - slotPadding - circleRadius
         val step = (centersEnd - centersStart) / 2f
 
-        // Three signature Nothing OS circular wells
-        slotFillPaint.color = if (isDark) Color.rgb(34, 36, 41) else Color.rgb(233, 235, 239)
+        // Three signature circular wells
+        slotFillPaint.color = when {
+            palette != null -> palette.surfaceVariant
+            isDark -> Color.rgb(34, 36, 41)
+            else -> Color.rgb(233, 235, 239)
+        }
         slotRingPaint.strokeWidth = 1f * density
-        slotRingPaint.color = if (isDark) Color.argb(36, 255, 255, 255) else Color.argb(24, 0, 0, 0)
+        slotRingPaint.color = when {
+            palette != null -> ColorUtils.setAlphaComponent(palette.outline, 72)
+            isDark -> Color.argb(36, 255, 255, 255)
+            else -> Color.argb(24, 0, 0, 0)
+        }
         for (i in 0..2) {
             val cx = centersStart + step * i
             canvas.drawCircle(cx, pillRect.centerY(), circleRadius - 1f * density, slotFillPaint)
             canvas.drawCircle(cx, pillRect.centerY(), circleRadius - 1f * density, slotRingPaint)
         }
 
-        // Sliding circular Nothing OS puck + dot-matrix animated pulse ring
+        // Sliding circular puck + dot-matrix animated pulse ring
         val thumbCx = centersStart + step * thumbPosition.coerceIn(0f, 2f)
-        val thumbAccent = interpolatedAccentColor(thumbPosition, isDark)
+        val thumbAccent = interpolatedAccentColor(thumbPosition, isDark, palette)
         val puckRadius = (circleRadius - 1f * density) * thumbScale
 
-        val puckFill = interpolatedPuckFillColor(thumbPosition, isDark)
+        val puckFill = interpolatedPuckFillColor(thumbPosition, isDark, palette)
         activePuckPaint.color = puckFill
         canvas.drawCircle(thumbCx, pillRect.centerY(), puckRadius, activePuckPaint)
 
@@ -331,8 +356,16 @@ class RingerModePillView @JvmOverloads constructor(
             dotHaloPaint.pathEffect = null
         }
 
-        val inactiveColor = if (isDark) Color.argb(175, 204, 208, 216) else Color.argb(170, 74, 80, 90)
-        val activeGlyphColor = if (monochrome && isDark) Color.rgb(20, 22, 26) else Color.WHITE
+        val inactiveColor = when {
+            palette != null -> ColorUtils.setAlphaComponent(palette.onSurfaceVariant, 210)
+            isDark -> Color.argb(175, 204, 208, 216)
+            else -> Color.argb(170, 74, 80, 90)
+        }
+        val activeGlyphColor = when {
+            palette != null -> interpolatedActiveGlyphColor(thumbPosition, palette)
+            themeStyle == WidgetThemeStyle.MONOCHROME && isDark -> Color.rgb(20, 22, 26)
+            else -> Color.WHITE
+        }
         val glyphRadius = circleRadius * 0.45f
 
         for (i in 0..2) {
@@ -483,9 +516,20 @@ class RingerModePillView @JvmOverloads constructor(
         return (normalized * 2f).coerceIn(0f, 2f)
     }
 
-    private fun accentColorForIndex(index: Int, isDark: Boolean): Int {
-        if (monochrome) {
+    private fun accentColorForIndex(
+        index: Int,
+        isDark: Boolean,
+        palette: WidgetMaterialYouPalette?,
+    ): Int {
+        if (themeStyle == WidgetThemeStyle.MONOCHROME) {
             return if (isDark) Color.rgb(242, 243, 246) else Color.rgb(24, 25, 29)
+        }
+        if (palette != null) {
+            return when (index) {
+                RingerModeController.INDEX_SILENT -> palette.tertiary
+                RingerModeController.INDEX_VIBRATE -> palette.secondary
+                else -> palette.primary
+            }
         }
         return when (index) {
             RingerModeController.INDEX_SILENT -> Color.rgb(215, 25, 33)
@@ -494,21 +538,40 @@ class RingerModePillView @JvmOverloads constructor(
         }
     }
 
-    private fun interpolatedAccentColor(pos: Float, isDark: Boolean): Int {
-        if (monochrome) {
+    private fun interpolatedAccentColor(
+        pos: Float,
+        isDark: Boolean,
+        palette: WidgetMaterialYouPalette?,
+    ): Int {
+        if (themeStyle == WidgetThemeStyle.MONOCHROME) {
             return if (isDark) Color.rgb(242, 243, 246) else Color.rgb(24, 25, 29)
         }
         val clamped = pos.coerceIn(0f, 2f)
         return if (clamped <= 1f) {
-            ColorUtils.blendARGB(accentColorForIndex(0, isDark), accentColorForIndex(1, isDark), clamped)
+            ColorUtils.blendARGB(
+                accentColorForIndex(0, isDark, palette),
+                accentColorForIndex(1, isDark, palette),
+                clamped,
+            )
         } else {
-            ColorUtils.blendARGB(accentColorForIndex(1, isDark), accentColorForIndex(2, isDark), clamped - 1f)
+            ColorUtils.blendARGB(
+                accentColorForIndex(1, isDark, palette),
+                accentColorForIndex(2, isDark, palette),
+                clamped - 1f,
+            )
         }
     }
 
-    private fun interpolatedPuckFillColor(pos: Float, isDark: Boolean): Int {
-        if (monochrome) {
+    private fun interpolatedPuckFillColor(
+        pos: Float,
+        isDark: Boolean,
+        palette: WidgetMaterialYouPalette?,
+    ): Int {
+        if (themeStyle == WidgetThemeStyle.MONOCHROME) {
             return if (isDark) Color.rgb(242, 243, 246) else Color.rgb(24, 25, 29)
+        }
+        if (palette != null) {
+            return interpolatedAccentColor(pos, isDark, palette)
         }
         val silentFill = Color.rgb(215, 25, 33)
         val vibrateFill = if (isDark) Color.rgb(66, 70, 82) else Color.rgb(34, 37, 44)
@@ -518,6 +581,15 @@ class RingerModePillView @JvmOverloads constructor(
             ColorUtils.blendARGB(silentFill, vibrateFill, clamped)
         } else {
             ColorUtils.blendARGB(vibrateFill, soundFill, clamped - 1f)
+        }
+    }
+
+    private fun interpolatedActiveGlyphColor(pos: Float, palette: WidgetMaterialYouPalette): Int {
+        val clamped = pos.coerceIn(0f, 2f)
+        return if (clamped <= 1f) {
+            ColorUtils.blendARGB(palette.onTertiary, palette.onSecondary, clamped)
+        } else {
+            ColorUtils.blendARGB(palette.onSecondary, palette.onPrimary, clamped - 1f)
         }
     }
 

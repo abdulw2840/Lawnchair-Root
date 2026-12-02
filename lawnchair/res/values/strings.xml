@@ -1192,14 +1192,29 @@
     <string name="ringer_mode_widget_description">Quickly switch between Silent, Vibrate, and Sound</string>
     <string name="ringer_mode_monochrome_widget_label">Ringer mode (Monochrome)</string>
     <string name="ringer_mode_monochrome_widget_description">Monochrome Silent, Vibrate, and Sound pill widget</string>
+    <string name="ringer_mode_material_you_widget_label">Ringer mode (Material You)</string>
+    <string name="ringer_mode_material_you_widget_description">Material You dynamic Silent, Vibrate, and Sound pill widget</string>
     <string name="ringer_mode_silent">Silent</string>
     <string name="ringer_mode_vibrate">Vibrate</string>
     <string name="ringer_mode_sound">Sound</string>
     <string name="ringer_mode_dnd_permission_needed">Allow notification policy access or grant root to set Silent mode without Do Not Disturb</string>
 
-    <!-- Dynamic Weather Pill Widget -->
+    <!-- Dynamic Weather Pill & Square Widgets -->
     <string name="weather_widget_label">Weather</string>
-    <string name="weather_widget_description">Dynamic animated weather icon and temperature</string>
+    <string name="weather_widget_description">Dynamic animated weather icon, temperature, and condition</string>
     <string name="weather_monochrome_widget_label">Weather (Monochrome)</string>
-    <string name="weather_monochrome_widget_description">Monochrome dynamic weather icon and temperature</string>
+    <string name="weather_monochrome_widget_description">Monochrome dynamic weather pill with condition</string>
+    <string name="weather_material_you_widget_label">Weather (Material You)</string>
+    <string name="weather_material_you_widget_description">Material You dynamic weather pill with tap-to-refresh</string>
+    <string name="weather_square_widget_label">Weather forecast</string>
+    <string name="weather_square_widget_description">Square weather card with location, condition, and multi-day forecast</string>
+    <string name="weather_square_monochrome_widget_label">Weather forecast (Monochrome)</string>
+    <string name="weather_square_monochrome_widget_description">Monochrome square weather card with forecast and tap-to-refresh</string>
+    <string name="weather_square_material_you_widget_label">Weather forecast (Material You)</string>
+    <string name="weather_square_material_you_widget_description">Material You square weather card with location and forecast</string>
+    <string name="weather_widget_tap_to_set">Set city</string>
+    <string name="weather_widget_tap_to_set_city">Tap to choose city</string>
+    <string name="weather_widget_updating">Updating…</string>
+    <string name="weather_widget_updated">Weather updated</string>
+    <string name="weather_widget_refresh_failed">Unable to refresh weather</string>
 </resources>

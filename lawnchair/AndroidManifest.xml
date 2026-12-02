@@ -234,6 +234,18 @@
         </receiver>
 
         <receiver
+            android:name="app.lawnchair.widgets.RingerModeMaterialYouAppWidgetProvider"
+            android:exported="false"
+            android:label="@string/ringer_mode_material_you_widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/ringer_mode_material_you_appwidget_info" />
+        </receiver>
+
+        <receiver
             android:name="app.lawnchair.widgets.WeatherAppWidgetProvider"
             android:exported="false"
             android:label="@string/weather_widget_label">
@@ -255,6 +267,54 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/weather_monochrome_appwidget_info" />
+        </receiver>
+
+        <receiver
+            android:name="app.lawnchair.widgets.WeatherMaterialYouAppWidgetProvider"
+            android:exported="false"
+            android:label="@string/weather_material_you_widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/weather_material_you_appwidget_info" />
+        </receiver>
+
+        <receiver
+            android:name="app.lawnchair.widgets.WeatherSquareAppWidgetProvider"
+            android:exported="false"
+            android:label="@string/weather_square_widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/weather_square_appwidget_info" />
+        </receiver>
+
+        <receiver
+            android:name="app.lawnchair.widgets.WeatherSquareMonochromeAppWidgetProvider"
+            android:exported="false"
+            android:label="@string/weather_square_monochrome_widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/weather_square_monochrome_appwidget_info" />
+        </receiver>
+
+        <receiver
+            android:name="app.lawnchair.widgets.WeatherSquareMaterialYouAppWidgetProvider"
+            android:exported="false"
+            android:label="@string/weather_square_material_you_widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/weather_square_material_you_appwidget_info" />
         </receiver>
 
         <meta-data

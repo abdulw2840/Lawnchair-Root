@@ -25,6 +25,7 @@ import android.widget.RemoteViews;
 
 import app.lawnchair.widgets.RingerModeWidgetHostHelper;
 import app.lawnchair.widgets.WeatherWidgetHostHelper;
+import app.lawnchair.widgets.WidgetThemeStyle;
 import com.android.launcher3.util.SafeCloseable;
 
 import java.util.Collections;
@@ -34,10 +35,8 @@ import java.util.WeakHashMap;
 public class ListenableHostView extends LauncherAppWidgetHostView {
 
     private Set<Runnable> mUpdateListeners = Collections.EMPTY_SET;
-    private boolean mIsCustomRingerWidget = false;
-    private boolean mIsMonochromeRingerWidget = false;
-    private boolean mIsCustomWeatherWidget = false;
-    private boolean mIsMonochromeWeatherWidget = false;
+    private @androidx.annotation.Nullable WidgetThemeStyle mRingerWidgetStyle = null;
+    private @androidx.annotation.Nullable WeatherWidgetHostHelper.WeatherWidgetSpec mWeatherWidgetSpec = null;
 
     ListenableHostView(Context context) {
         super(context);
@@ -45,19 +44,15 @@ public class ListenableHostView extends LauncherAppWidgetHostView {
 
     @Override
     public void setAppWidget(int appWidgetId, AppWidgetProviderInfo info) {
-        mIsCustomRingerWidget = RingerModeWidgetHostHelper.isRingerWidget(getContext(), info);
-        mIsMonochromeRingerWidget =
-                RingerModeWidgetHostHelper.isMonochromeRingerWidget(getContext(), info);
-        mIsCustomWeatherWidget = WeatherWidgetHostHelper.isWeatherWidget(getContext(), info);
-        mIsMonochromeWeatherWidget =
-                WeatherWidgetHostHelper.isMonochromeWeatherWidget(getContext(), info);
+        mRingerWidgetStyle = RingerModeWidgetHostHelper.resolveThemeStyle(getContext(), info);
+        mWeatherWidgetSpec = WeatherWidgetHostHelper.resolveSpec(getContext(), info);
         super.setAppWidget(appWidgetId, info);
-        if (mIsCustomRingerWidget) {
+        if (mRingerWidgetStyle != null) {
             WeatherWidgetHostHelper.detachIfPresent(this);
-            RingerModeWidgetHostHelper.attachToHostView(this, mIsMonochromeRingerWidget);
-        } else if (mIsCustomWeatherWidget) {
+            RingerModeWidgetHostHelper.attachToHostView(this, mRingerWidgetStyle);
+        } else if (mWeatherWidgetSpec != null) {
             RingerModeWidgetHostHelper.detachIfPresent(this);
-            WeatherWidgetHostHelper.attachToHostView(this, mIsMonochromeWeatherWidget);
+            WeatherWidgetHostHelper.attachToHostView(this, mWeatherWidgetSpec);
         } else {
             RingerModeWidgetHostHelper.detachIfPresent(this);
             WeatherWidgetHostHelper.detachIfPresent(this);
@@ -66,13 +61,13 @@ public class ListenableHostView extends LauncherAppWidgetHostView {
 
     @Override
     public void updateAppWidget(RemoteViews remoteViews) {
-        if (mIsCustomRingerWidget) {
-            RingerModeWidgetHostHelper.attachToHostView(this, mIsMonochromeRingerWidget);
+        if (mRingerWidgetStyle != null) {
+            RingerModeWidgetHostHelper.attachToHostView(this, mRingerWidgetStyle);
             mUpdateListeners.forEach(Runnable::run);
             return;
         }
-        if (mIsCustomWeatherWidget) {
-            WeatherWidgetHostHelper.attachToHostView(this, mIsMonochromeWeatherWidget);
+        if (mWeatherWidgetSpec != null) {
+            WeatherWidgetHostHelper.attachToHostView(this, mWeatherWidgetSpec);
             mUpdateListeners.forEach(Runnable::run);
             return;
         }
@@ -82,26 +77,22 @@ public class ListenableHostView extends LauncherAppWidgetHostView {
 
     @Override
     protected View getDefaultView() {
-        if (mIsCustomRingerWidget) {
-            return RingerModeWidgetHostHelper.createFallbackView(
-                    getContext(), mIsMonochromeRingerWidget);
+        if (mRingerWidgetStyle != null) {
+            return RingerModeWidgetHostHelper.createFallbackView(getContext(), mRingerWidgetStyle);
         }
-        if (mIsCustomWeatherWidget) {
-            return WeatherWidgetHostHelper.createFallbackView(
-                    getContext(), mIsMonochromeWeatherWidget);
+        if (mWeatherWidgetSpec != null) {
+            return WeatherWidgetHostHelper.createFallbackView(getContext(), mWeatherWidgetSpec);
         }
         return super.getDefaultView();
     }
 
     @Override
     protected View getErrorView() {
-        if (mIsCustomRingerWidget) {
-            return RingerModeWidgetHostHelper.createFallbackView(
-                    getContext(), mIsMonochromeRingerWidget);
+        if (mRingerWidgetStyle != null) {
+            return RingerModeWidgetHostHelper.createFallbackView(getContext(), mRingerWidgetStyle);
         }
-        if (mIsCustomWeatherWidget) {
-            return WeatherWidgetHostHelper.createFallbackView(
-                    getContext(), mIsMonochromeWeatherWidget);
+        if (mWeatherWidgetSpec != null) {
+            return WeatherWidgetHostHelper.createFallbackView(getContext(), mWeatherWidgetSpec);
         }
         return super.getErrorView();
     }

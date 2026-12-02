@@ -8,27 +8,29 @@ import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 
 /**
  * Mounts the live interactive [RingerModePillView] directly inside Launcher's
- * [com.android.launcher3.widget.ListenableHostView] for both Colored and Monochrome variants.
+ * [com.android.launcher3.widget.ListenableHostView] for Color, Monochrome, and Material You variants.
  */
 object RingerModeWidgetHostHelper {
 
     @JvmStatic
     fun isRingerWidget(context: Context, info: AppWidgetProviderInfo?): Boolean {
-        val provider = info?.provider ?: return false
-        if (provider.packageName != context.packageName) return false
-        return provider.className == RingerModeAppWidgetProvider::class.java.name ||
-            provider.className == RingerModeMonochromeAppWidgetProvider::class.java.name
+        return resolveThemeStyle(context, info) != null
     }
 
     @JvmStatic
-    fun isMonochromeRingerWidget(context: Context, info: AppWidgetProviderInfo?): Boolean {
-        val provider = info?.provider ?: return false
-        return provider.packageName == context.packageName &&
-            provider.className == RingerModeMonochromeAppWidgetProvider::class.java.name
+    fun resolveThemeStyle(context: Context, info: AppWidgetProviderInfo?): WidgetThemeStyle? {
+        val provider = info?.provider ?: return null
+        if (provider.packageName != context.packageName) return null
+        return when (provider.className) {
+            RingerModeAppWidgetProvider::class.java.name -> WidgetThemeStyle.COLOR
+            RingerModeMonochromeAppWidgetProvider::class.java.name -> WidgetThemeStyle.MONOCHROME
+            RingerModeMaterialYouAppWidgetProvider::class.java.name -> WidgetThemeStyle.MATERIAL_YOU
+            else -> null
+        }
     }
 
     @JvmStatic
-    fun attachToHostView(hostView: ViewGroup, monochrome: Boolean) {
+    fun attachToHostView(hostView: ViewGroup, style: WidgetThemeStyle) {
         var existing: RingerModePillView? = null
         for (i in hostView.childCount - 1 downTo 0) {
             val child = hostView.getChildAt(i)
@@ -39,11 +41,11 @@ object RingerModeWidgetHostHelper {
             }
         }
         if (existing != null) {
-            existing.setMonochrome(monochrome)
+            existing.setThemeStyle(style)
             return
         }
         hostView.addView(
-            RingerModePillView(hostView.context).apply { setMonochrome(monochrome) },
+            RingerModePillView(hostView.context).apply { setThemeStyle(style) },
             ViewGroup.LayoutParams(MATCH_PARENT, MATCH_PARENT),
         )
     }
@@ -58,7 +60,7 @@ object RingerModeWidgetHostHelper {
     }
 
     @JvmStatic
-    fun createFallbackView(context: Context, monochrome: Boolean): View {
-        return RingerModePillView(context).apply { setMonochrome(monochrome) }
+    fun createFallbackView(context: Context, style: WidgetThemeStyle): View {
+        return RingerModePillView(context).apply { setThemeStyle(style) }
     }
 }

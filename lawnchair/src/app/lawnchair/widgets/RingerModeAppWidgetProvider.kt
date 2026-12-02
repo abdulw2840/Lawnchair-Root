@@ -16,11 +16,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 
 /**
- * Base AppWidgetProvider for Nothing OS-style 3-segment Ringer Mode widgets
- * (Colored and Monochrome variants).
+ * Base AppWidgetProvider for Nothing OS / Material You 3-segment Ringer Mode widgets.
  */
 abstract class BaseRingerModeAppWidgetProvider(
-    private val monochrome: Boolean,
+    private val themeStyle: WidgetThemeStyle,
 ) : AppWidgetProvider() {
 
     override fun onUpdate(
@@ -52,10 +51,10 @@ abstract class BaseRingerModeAppWidgetProvider(
     }
 
     private fun buildPreviewRemoteViews(context: Context, widgetId: Int): RemoteViews {
-        val layoutRes = if (monochrome) {
-            R.layout.ringer_mode_monochrome_widget_preview
-        } else {
-            R.layout.ringer_mode_widget_preview
+        val layoutRes = when (themeStyle) {
+            WidgetThemeStyle.MONOCHROME -> R.layout.ringer_mode_monochrome_widget_preview
+            WidgetThemeStyle.MATERIAL_YOU -> R.layout.ringer_mode_material_you_widget_preview
+            WidgetThemeStyle.COLOR -> R.layout.ringer_mode_widget_preview
         }
         val views = RemoteViews(context.packageName, layoutRes)
         views.setOnClickPendingIntent(
@@ -76,48 +75,64 @@ abstract class BaseRingerModeAppWidgetProvider(
         val vibrateActive = mode == AudioManager.RINGER_MODE_VIBRATE
         val soundActive = mode == AudioManager.RINGER_MODE_NORMAL
 
-        if (monochrome) {
-            val activeBg = R.drawable.ringer_slot_active_dark
-            val inactiveBg = R.drawable.ringer_slot_inactive
-            val activeTint = Color.WHITE
-            val inactiveTint = Color.rgb(92, 96, 104)
-            views.setInt(R.id.btn_ringer_silent, "setBackgroundResource", if (silentActive) activeBg else inactiveBg)
-            views.setInt(R.id.btn_ringer_silent, "setColorFilter", if (silentActive) activeTint else inactiveTint)
-            views.setInt(R.id.btn_ringer_vibrate, "setBackgroundResource", if (vibrateActive) activeBg else inactiveBg)
-            views.setInt(R.id.btn_ringer_vibrate, "setColorFilter", if (vibrateActive) activeTint else inactiveTint)
-            views.setInt(R.id.btn_ringer_sound, "setBackgroundResource", if (soundActive) activeBg else inactiveBg)
-            views.setInt(R.id.btn_ringer_sound, "setColorFilter", if (soundActive) activeTint else inactiveTint)
-        } else {
-            views.setInt(
-                R.id.btn_ringer_silent,
-                "setBackgroundResource",
-                if (silentActive) R.drawable.ringer_slot_active_red else R.drawable.ringer_slot_inactive,
-            )
-            views.setInt(
-                R.id.btn_ringer_silent,
-                "setColorFilter",
-                if (silentActive) Color.WHITE else Color.rgb(215, 25, 33),
-            )
-            views.setInt(
-                R.id.btn_ringer_vibrate,
-                "setBackgroundResource",
-                if (vibrateActive) R.drawable.ringer_slot_active_dark else R.drawable.ringer_slot_inactive,
-            )
-            views.setInt(
-                R.id.btn_ringer_vibrate,
-                "setColorFilter",
-                if (vibrateActive) Color.WHITE else Color.rgb(79, 86, 102),
-            )
-            views.setInt(
-                R.id.btn_ringer_sound,
-                "setBackgroundResource",
-                if (soundActive) R.drawable.ringer_slot_active_green else R.drawable.ringer_slot_inactive,
-            )
-            views.setInt(
-                R.id.btn_ringer_sound,
-                "setColorFilter",
-                if (soundActive) Color.WHITE else Color.rgb(46, 158, 91),
-            )
+        when (themeStyle) {
+            WidgetThemeStyle.MONOCHROME -> {
+                val activeBg = R.drawable.ringer_slot_active_dark
+                val inactiveBg = R.drawable.ringer_slot_inactive
+                val activeTint = Color.WHITE
+                val inactiveTint = Color.rgb(92, 96, 104)
+                views.setInt(R.id.btn_ringer_silent, "setBackgroundResource", if (silentActive) activeBg else inactiveBg)
+                views.setInt(R.id.btn_ringer_silent, "setColorFilter", if (silentActive) activeTint else inactiveTint)
+                views.setInt(R.id.btn_ringer_vibrate, "setBackgroundResource", if (vibrateActive) activeBg else inactiveBg)
+                views.setInt(R.id.btn_ringer_vibrate, "setColorFilter", if (vibrateActive) activeTint else inactiveTint)
+                views.setInt(R.id.btn_ringer_sound, "setBackgroundResource", if (soundActive) activeBg else inactiveBg)
+                views.setInt(R.id.btn_ringer_sound, "setColorFilter", if (soundActive) activeTint else inactiveTint)
+            }
+
+            WidgetThemeStyle.MATERIAL_YOU -> {
+                val palette = WidgetMaterialYouPalette.resolve(context)
+                val activeBg = R.drawable.ringer_slot_active_you
+                val inactiveBg = R.drawable.ringer_slot_inactive_you
+                views.setInt(R.id.btn_ringer_silent, "setBackgroundResource", if (silentActive) activeBg else inactiveBg)
+                views.setInt(R.id.btn_ringer_silent, "setColorFilter", if (silentActive) palette.onPrimary else palette.onSurfaceVariant)
+                views.setInt(R.id.btn_ringer_vibrate, "setBackgroundResource", if (vibrateActive) activeBg else inactiveBg)
+                views.setInt(R.id.btn_ringer_vibrate, "setColorFilter", if (vibrateActive) palette.onPrimary else palette.onSurfaceVariant)
+                views.setInt(R.id.btn_ringer_sound, "setBackgroundResource", if (soundActive) activeBg else inactiveBg)
+                views.setInt(R.id.btn_ringer_sound, "setColorFilter", if (soundActive) palette.onPrimary else palette.onSurfaceVariant)
+            }
+
+            WidgetThemeStyle.COLOR -> {
+                views.setInt(
+                    R.id.btn_ringer_silent,
+                    "setBackgroundResource",
+                    if (silentActive) R.drawable.ringer_slot_active_red else R.drawable.ringer_slot_inactive,
+                )
+                views.setInt(
+                    R.id.btn_ringer_silent,
+                    "setColorFilter",
+                    if (silentActive) Color.WHITE else Color.rgb(215, 25, 33),
+                )
+                views.setInt(
+                    R.id.btn_ringer_vibrate,
+                    "setBackgroundResource",
+                    if (vibrateActive) R.drawable.ringer_slot_active_dark else R.drawable.ringer_slot_inactive,
+                )
+                views.setInt(
+                    R.id.btn_ringer_vibrate,
+                    "setColorFilter",
+                    if (vibrateActive) Color.WHITE else Color.rgb(79, 86, 102),
+                )
+                views.setInt(
+                    R.id.btn_ringer_sound,
+                    "setBackgroundResource",
+                    if (soundActive) R.drawable.ringer_slot_active_green else R.drawable.ringer_slot_inactive,
+                )
+                views.setInt(
+                    R.id.btn_ringer_sound,
+                    "setColorFilter",
+                    if (soundActive) Color.WHITE else Color.rgb(46, 158, 91),
+                )
+            }
         }
         return views
     }
@@ -141,7 +156,7 @@ abstract class BaseRingerModeAppWidgetProvider(
     }
 }
 
-class RingerModeAppWidgetProvider : BaseRingerModeAppWidgetProvider(monochrome = false) {
+class RingerModeAppWidgetProvider : BaseRingerModeAppWidgetProvider(WidgetThemeStyle.COLOR) {
     companion object {
         @JvmField
         val componentName = ComponentName(
@@ -151,12 +166,22 @@ class RingerModeAppWidgetProvider : BaseRingerModeAppWidgetProvider(monochrome =
     }
 }
 
-class RingerModeMonochromeAppWidgetProvider : BaseRingerModeAppWidgetProvider(monochrome = true) {
+class RingerModeMonochromeAppWidgetProvider : BaseRingerModeAppWidgetProvider(WidgetThemeStyle.MONOCHROME) {
     companion object {
         @JvmField
         val componentName = ComponentName(
             BuildConfig.APPLICATION_ID,
             RingerModeMonochromeAppWidgetProvider::class.java.name,
+        )
+    }
+}
+
+class RingerModeMaterialYouAppWidgetProvider : BaseRingerModeAppWidgetProvider(WidgetThemeStyle.MATERIAL_YOU) {
+    companion object {
+        @JvmField
+        val componentName = ComponentName(
+            BuildConfig.APPLICATION_ID,
+            RingerModeMaterialYouAppWidgetProvider::class.java.name,
         )
     }
 }

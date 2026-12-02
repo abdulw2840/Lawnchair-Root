@@ -381,6 +381,41 @@ class PreferenceManager2 @Inject constructor(
         defaultValue = 30,
     )
 
+    val smartspaceWeatherCondition = preference(
+        key = stringPreferencesKey(name = "smartspace_weather_condition"),
+        defaultValue = "",
+    )
+
+    val smartspaceWeatherResolvedCity = preference(
+        key = stringPreferencesKey(name = "smartspace_weather_resolved_city"),
+        defaultValue = "",
+    )
+
+    val smartspaceWeatherHighTemp = preference(
+        key = stringPreferencesKey(name = "smartspace_weather_high_temp"),
+        defaultValue = "",
+    )
+
+    val smartspaceWeatherLowTemp = preference(
+        key = stringPreferencesKey(name = "smartspace_weather_low_temp"),
+        defaultValue = "",
+    )
+
+    val smartspaceWeatherFeelsLike = preference(
+        key = stringPreferencesKey(name = "smartspace_weather_feels_like"),
+        defaultValue = "",
+    )
+
+    val smartspaceWeatherHumidity = preference(
+        key = stringPreferencesKey(name = "smartspace_weather_humidity"),
+        defaultValue = "",
+    )
+
+    val smartspaceWeatherForecast = preference(
+        key = stringPreferencesKey(name = "smartspace_weather_forecast"),
+        defaultValue = "",
+    )
+
     val smartspaceSizeFactor = preference(
         key = floatPreferencesKey(name = "smartspace_size_factor"),
         defaultValue = 1.0f,

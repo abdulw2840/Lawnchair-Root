@@ -10,9 +10,9 @@
         android:layout_height="52dp"
         android:layout_gravity="center"
         android:background="@drawable/ringer_mode_widget_background"
-        android:gravity="center"
+        android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingHorizontal="16dp">
+        android:paddingHorizontal="14dp">
 
         <ImageView
             android:id="@+id/weather_widget_icon"
@@ -23,15 +23,32 @@
             android:src="@drawable/ic_weather_partly_cloudy"
             android:tint="#FF1A1C22" />
 
-        <TextView
-            android:id="@+id/weather_widget_temp"
+        <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:fontFamily="sans-serif-medium"
-            android:text="24°C"
-            android:textColor="#FF1A1C22"
-            android:textSize="18sp"
-            android:textStyle="bold" />
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/weather_widget_temp"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-medium"
+                android:maxLines="1"
+                android:text="24°C"
+                android:textColor="#FF1A1C22"
+                android:textSize="15sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/weather_widget_condition"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="Overcast"
+                android:textColor="#FF5C6370"
+                android:textSize="11sp" />
+        </LinearLayout>
     </LinearLayout>
 
 </FrameLayout>
