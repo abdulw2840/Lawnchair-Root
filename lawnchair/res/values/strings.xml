@@ -1178,13 +1178,22 @@
     <string name="folder_resize_title">Folder size</string>
     <string name="folder_size_compact">Compact (1×1)</string>
     <string name="folder_size_large">Large (2×2)</string>
+    <string name="large_folder_scale_label">Large folder size</string>
     <string name="workspace_resize_no_space">Not enough free space on this page</string>
 
     <!-- Ringer Mode Switcher Widget -->
     <string name="ringer_mode_widget_label">Ringer mode</string>
     <string name="ringer_mode_widget_description">Quickly switch between Silent, Vibrate, and Sound</string>
+    <string name="ringer_mode_monochrome_widget_label">Ringer mode (Monochrome)</string>
+    <string name="ringer_mode_monochrome_widget_description">Monochrome Silent, Vibrate, and Sound pill widget</string>
     <string name="ringer_mode_silent">Silent</string>
     <string name="ringer_mode_vibrate">Vibrate</string>
     <string name="ringer_mode_sound">Sound</string>
     <string name="ringer_mode_dnd_permission_needed">Allow notification policy access or grant root to set Silent mode without Do Not Disturb</string>
+
+    <!-- Dynamic Weather Pill Widget -->
+    <string name="weather_widget_label">Weather</string>
+    <string name="weather_widget_description">Dynamic animated weather icon and temperature</string>
+    <string name="weather_monochrome_widget_label">Weather (Monochrome)</string>
+    <string name="weather_monochrome_widget_description">Monochrome dynamic weather icon and temperature</string>
 </resources>

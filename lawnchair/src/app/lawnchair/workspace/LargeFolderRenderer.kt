@@ -7,6 +7,8 @@ import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.RectF
 import androidx.core.graphics.ColorUtils
+import app.lawnchair.preferences2.PreferenceManager2
+import app.lawnchair.preferences2.firstCached
 import app.lawnchair.util.resolveFolderPreviewColor
 import com.android.launcher3.BaseActivity
 import com.android.launcher3.BubbleTextView
@@ -116,16 +118,33 @@ object LargeFolderRenderer {
             max(2f * density, (cellH - iconSize) / 2f)
         }
 
+        val scaleFactor = PreferenceManager2.getInstance(folderIcon.context)
+            .largeFolderScaleFactor
+            .firstCached()
+            .coerceIn(0.80f, 1.20f)
+        val baseCardW = (w - horizInset * 2f).coerceAtLeast(4f)
+        val baseCardH = (h - vertPad - bottomInset).coerceAtLeast(4f)
+        val maxCardH = (h - (if (hasVisibleLabel) labelH + drawablePad else 0f) - 4f * density)
+            .coerceAtLeast(4f)
+        val scaledCardW = (baseCardW * scaleFactor).coerceAtMost((w - 4f * density).coerceAtLeast(4f))
+        val scaledCardH = (baseCardH * scaleFactor).coerceAtMost(maxCardH)
+        val centerX = w / 2f
+        val centerY = (vertPad + (h - bottomInset)) / 2f
+        val finalLeft = (centerX - scaledCardW / 2f).coerceAtLeast(2f * density)
+        val finalTop = (centerY - scaledCardH / 2f).coerceAtLeast(2f * density)
+        val finalRightInset = (w - (finalLeft + scaledCardW)).coerceAtLeast(2f * density)
+        val finalBottomInset = (h - (finalTop + scaledCardH)).coerceAtLeast(2f * density)
+
         return LargeFolderPreviewLayout.computeLayout(
             containerWidthPx = w.toFloat(),
             containerHeightPx = h.toFloat(),
             density = density,
             isRtl = isRtl,
             itemCount = info.getContents().size,
-            cardLeftInsetPx = horizInset,
-            cardTopInsetPx = vertPad,
-            cardRightInsetPx = horizInset,
-            cardBottomInsetPx = bottomInset,
+            cardLeftInsetPx = finalLeft,
+            cardTopInsetPx = finalTop,
+            cardRightInsetPx = finalRightInset,
+            cardBottomInsetPx = finalBottomInset,
         )
     }
 

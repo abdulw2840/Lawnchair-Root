@@ -341,6 +341,13 @@ fun HomeScreenPreferences(
                 onValueChange = homeIconSizeAdapter::onChange,
                 label = stringResource(id = R.string.icon_sizes),
             )
+            SliderPreference(
+                label = stringResource(id = R.string.large_folder_scale_label),
+                adapter = prefs2.largeFolderScaleFactor.getAdapter(),
+                step = 0.05f,
+                valueRange = 0.80F..1.20F,
+                showAsPercentage = true,
+            )
             SwitchPreference(
                 adapter = homeScreenLabelsAdapter,
                 label = stringResource(id = R.string.show_labels),

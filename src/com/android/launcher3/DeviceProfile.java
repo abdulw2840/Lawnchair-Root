@@ -1523,7 +1523,12 @@ public class DeviceProfile {
     private void updateFolderCellSize(float scale, Resources res) {
         int minLabelTextSize = pxFromSp(MIN_FOLDER_TEXT_SIZE_SP, mMetrics, scale);
         if (mIsResponsiveGrid) {
-            folderChildIconSizePx = getResponsiveIconSizePx();
+            float folderFactor = Math.min(1.10f,
+                    app.lawnchair.workspace.WorkspaceIconSizePreset.clampFactor(
+                            PreferenceCacheExtensionsKt.firstCached(
+                                    preferenceManager2.getHomeIconSizeFactor())));
+            folderChildIconSizePx = app.lawnchair.workspace.WorkspaceIconSizePreset.scaleIconSizePx(
+                    mResponsiveWorkspaceCellSpec.getIconSize(), folderFactor);
             folderChildTextSizePx = mResponsiveWorkspaceCellSpec.getIconTextSize();
             folderLabelTextSizePx = Math.max(minLabelTextSize,
                     (int) (folderChildTextSizePx * folderLabelTextScale));

@@ -221,6 +221,42 @@
                 android:resource="@xml/ringer_mode_appwidget_info" />
         </receiver>
 
+        <receiver
+            android:name="app.lawnchair.widgets.RingerModeMonochromeAppWidgetProvider"
+            android:exported="false"
+            android:label="@string/ringer_mode_monochrome_widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/ringer_mode_monochrome_appwidget_info" />
+        </receiver>
+
+        <receiver
+            android:name="app.lawnchair.widgets.WeatherAppWidgetProvider"
+            android:exported="false"
+            android:label="@string/weather_widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/weather_appwidget_info" />
+        </receiver>
+
+        <receiver
+            android:name="app.lawnchair.widgets.WeatherMonochromeAppWidgetProvider"
+            android:exported="false"
+            android:label="@string/weather_monochrome_widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/weather_monochrome_appwidget_info" />
+        </receiver>
+
         <meta-data
             android:name="xyz.paphonb.quickstepswitcher.minSdk"
             android:value="${quickstepMinSdk}" />
