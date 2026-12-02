@@ -8,11 +8,15 @@ import android.graphics.Rect
 import android.graphics.RectF
 import androidx.core.graphics.ColorUtils
 import app.lawnchair.util.resolveFolderPreviewColor
+import com.android.launcher3.BaseActivity
+import com.android.launcher3.BubbleTextView
+import com.android.launcher3.R
 import com.android.launcher3.Utilities
 import com.android.launcher3.folder.FolderIcon
 import com.android.launcher3.icons.FastBitmapDrawable
 import com.android.launcher3.model.data.ItemInfo
 import com.android.launcher3.model.data.ItemInfoWithIcon
+import com.android.launcher3.views.ActivityContext
 import java.util.WeakHashMap
 import kotlin.math.ceil
 import kotlin.math.max
@@ -64,10 +68,10 @@ object LargeFolderRenderer {
         val w = folderIcon.measuredWidth.takeIf { it > 0 } ?: folderIcon.width
         val h = folderIcon.measuredHeight.takeIf { it > 0 } ?: folderIcon.height
         if (w <= 0 || h <= 0) return 0
-        val dp = folderIcon.mActivity.deviceProfile
+        val dp = ActivityContext.lookupContext<BaseActivity>(folderIcon.context).deviceProfile
         val density = folderIcon.resources.displayMetrics.density
         val cellH = max(1f, (h - dp.cellLayoutBorderSpacePx.y) / 2f)
-        val labelView = folderIcon.mFolderName
+        val labelView = folderIcon.findViewById<BubbleTextView>(R.id.folder_icon_name)
         val labelH = if (labelView != null) {
             val fm = labelView.paint.fontMetrics
             ceil((fm.bottom - fm.top).toDouble()).toFloat()
@@ -87,7 +91,7 @@ object LargeFolderRenderer {
         val h = folderIcon.height.takeIf { it > 0 } ?: folderIcon.measuredHeight
         if (w <= 0 || h <= 0) return null
 
-        val dp = folderIcon.mActivity.deviceProfile
+        val dp = ActivityContext.lookupContext<BaseActivity>(folderIcon.context).deviceProfile
         val density = folderIcon.resources.displayMetrics.density
         val isRtl = Utilities.isRtl(folderIcon.resources)
         val cellW = max(1f, (w - dp.cellLayoutBorderSpacePx.x) / 2f)
@@ -95,7 +99,7 @@ object LargeFolderRenderer {
         val iconSize = dp.iconSizePx.toFloat()
         val horizInset = max(2f * density, (cellW - iconSize) / 2f)
 
-        val labelView = folderIcon.mFolderName
+        val labelView = folderIcon.findViewById<BubbleTextView>(R.id.folder_icon_name)
         val hasVisibleLabel = labelView != null && !info.title.isNullOrEmpty()
         val labelH = if (labelView != null) {
             val fm = labelView.paint.fontMetrics
