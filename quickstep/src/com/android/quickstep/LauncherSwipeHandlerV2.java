@@ -153,7 +153,7 @@ public class LauncherSwipeHandlerV2 extends AbsSwipeUpHandler<
             @Nullable ItemInfo targetItemInfo) {
         RectF iconLocation = new RectF();
         FloatingIconView floatingIconView = getFloatingIconView(mContainer, workspaceView,
-                targetItemInfo,
+                targetItemInfo, null,
                 mContainer.getTaskbarUIController() == null
                         ? null
                         : mContainer.getTaskbarUIController().findMatchingView(workspaceView),
