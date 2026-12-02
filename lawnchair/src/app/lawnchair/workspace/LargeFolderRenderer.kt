@@ -14,6 +14,8 @@ import com.android.launcher3.icons.FastBitmapDrawable
 import com.android.launcher3.model.data.ItemInfo
 import com.android.launcher3.model.data.ItemInfoWithIcon
 import java.util.WeakHashMap
+import kotlin.math.ceil
+import kotlin.math.max
 import kotlin.math.min
 
 /**
@@ -28,14 +30,18 @@ object LargeFolderRenderer {
     )
 
     private val drawableCache = WeakHashMap<ItemInfo, CachedIconDrawable>()
+    private val acceptingFolders = WeakHashMap<FolderIcon, Boolean>()
     private val cardRectF = RectF()
     private val itemRect = Rect()
 
     private val cardPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
-    private val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
     private val pressOverlayPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
         color = Color.argb(26, 255, 255, 255)
+    }
+    private val acceptOverlayPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+        color = Color.argb(38, 255, 255, 255)
     }
 
     @JvmStatic
@@ -44,16 +50,78 @@ object LargeFolderRenderer {
     }
 
     @JvmStatic
+    fun setDragAccepting(folderIcon: FolderIcon, accepting: Boolean) {
+        if (accepting) {
+            acceptingFolders[folderIcon] = true
+        } else {
+            acceptingFolders.remove(folderIcon)
+        }
+        folderIcon.invalidate()
+    }
+
+    @JvmStatic
+    fun getBottomLabelPaddingPx(folderIcon: FolderIcon): Int {
+        val w = folderIcon.measuredWidth.takeIf { it > 0 } ?: folderIcon.width
+        val h = folderIcon.measuredHeight.takeIf { it > 0 } ?: folderIcon.height
+        if (w <= 0 || h <= 0) return 0
+        val dp = folderIcon.mActivity.deviceProfile
+        val density = folderIcon.resources.displayMetrics.density
+        val cellH = max(1f, (h - dp.cellLayoutBorderSpacePx.y) / 2f)
+        val labelView = folderIcon.mFolderName
+        val labelH = if (labelView != null) {
+            val fm = labelView.paint.fontMetrics
+            ceil((fm.bottom - fm.top).toDouble()).toFloat()
+        } else {
+            0f
+        }
+        val drawablePad = labelView?.compoundDrawablePadding?.toFloat() ?: 0f
+        val contentH = dp.iconSizePx + drawablePad + labelH
+        val vertPad = max(2f * density, (cellH - contentH) / 2f)
+        return vertPad.toInt()
+    }
+
+    @JvmStatic
     fun computeLayout(folderIcon: FolderIcon): LargeFolderPreviewLayout.LayoutResult? {
         val info = folderIcon.mInfo ?: return null
+        val w = folderIcon.width.takeIf { it > 0 } ?: folderIcon.measuredWidth
+        val h = folderIcon.height.takeIf { it > 0 } ?: folderIcon.measuredHeight
+        if (w <= 0 || h <= 0) return null
+
+        val dp = folderIcon.mActivity.deviceProfile
         val density = folderIcon.resources.displayMetrics.density
         val isRtl = Utilities.isRtl(folderIcon.resources)
+        val cellW = max(1f, (w - dp.cellLayoutBorderSpacePx.x) / 2f)
+        val cellH = max(1f, (h - dp.cellLayoutBorderSpacePx.y) / 2f)
+        val iconSize = dp.iconSizePx.toFloat()
+        val horizInset = max(2f * density, (cellW - iconSize) / 2f)
+
+        val labelView = folderIcon.mFolderName
+        val hasVisibleLabel = labelView != null && !info.title.isNullOrEmpty()
+        val labelH = if (labelView != null) {
+            val fm = labelView.paint.fontMetrics
+            ceil((fm.bottom - fm.top).toDouble()).toFloat()
+        } else {
+            0f
+        }
+        val drawablePad = labelView?.compoundDrawablePadding?.toFloat() ?: 0f
+        val cellContentH = iconSize + drawablePad + labelH
+        val vertPad = max(2f * density, (cellH - cellContentH) / 2f)
+        val bottomInset = if (hasVisibleLabel) {
+            max(2f * density, vertPad + labelH + drawablePad)
+        } else {
+            max(2f * density, (cellH - iconSize) / 2f)
+        }
+
         return LargeFolderPreviewLayout.computeLayout(
-            containerWidthPx = folderIcon.width.toFloat(),
-            containerHeightPx = folderIcon.height.toFloat(),
+            containerWidthPx = w.toFloat(),
+            containerHeightPx = h.toFloat(),
             density = density,
             isRtl = isRtl,
             itemCount = info.getContents().size,
+            cardLeftInsetPx = horizInset,
+            cardTopInsetPx = vertPad,
+            cardRightInsetPx = horizInset,
+            cardBottomInsetPx = bottomInset,
         )
     }
 
@@ -96,13 +164,9 @@ object LargeFolderRenderer {
         cardPaint.color = ColorUtils.setAlphaComponent(basePreviewColor, fillAlpha)
         canvas.drawRoundRect(cardRectF, layout.cornerRadius, layout.cornerRadius, cardPaint)
 
-        val lum = ColorUtils.calculateLuminance(ColorUtils.setAlphaComponent(basePreviewColor, 255))
-        val isLight = lum > 0.5
-        borderPaint.strokeWidth = 1f * density
-        borderPaint.color = if (isLight) Color.argb(42, 0, 0, 0) else Color.argb(56, 255, 255, 255)
-        canvas.drawRoundRect(cardRectF, layout.cornerRadius, layout.cornerRadius, borderPaint)
-
-        if (folderIcon.isPressed) {
+        if (acceptingFolders[folderIcon] == true) {
+            canvas.drawRoundRect(cardRectF, layout.cornerRadius, layout.cornerRadius, acceptOverlayPaint)
+        } else if (folderIcon.isPressed) {
             canvas.drawRoundRect(cardRectF, layout.cornerRadius, layout.cornerRadius, pressOverlayPaint)
         }
 

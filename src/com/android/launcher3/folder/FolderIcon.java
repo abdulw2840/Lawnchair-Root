@@ -251,7 +251,7 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
     }
 
     public void onFolderSizeModeChanged() {
-        setTextVisible(!isLargeFolder());
+        setTextVisible(true);
         onItemsChanged(false);
     }
 
@@ -288,10 +288,13 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
 
     public void onDragEnter(ItemInfo dragInfo) {
         if (mFolder.isDestroyed() || !willAcceptItem(dragInfo)) return;
-        CellLayoutLayoutParams lp = (CellLayoutLayoutParams) getLayoutParams();
-        CellLayout cl = (CellLayout) getParent().getParent();
-
-        mBackground.animateToAccept(cl, lp.getCellX(), lp.getCellY());
+        if (isLargeFolder()) {
+            app.lawnchair.workspace.LargeFolderRenderer.setDragAccepting(this, true);
+        } else {
+            CellLayoutLayoutParams lp = (CellLayoutLayoutParams) getLayoutParams();
+            CellLayout cl = (CellLayout) getParent().getParent();
+            mBackground.animateToAccept(cl, lp.getCellX(), lp.getCellY());
+        }
         mOpenAlarm.setOnAlarmListener(mOnOpenListener);
         if (SPRING_LOADING_ENABLED &&
                 ((dragInfo instanceof WorkspaceItemFactory)
@@ -333,12 +336,19 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
     }
 
     public void onDragExit() {
-        mBackground.animateToRest();
+        if (isLargeFolder()) {
+            app.lawnchair.workspace.LargeFolderRenderer.setDragAccepting(this, false);
+        } else {
+            mBackground.animateToRest();
+        }
         mOpenAlarm.cancelAlarm();
     }
 
     private void onDrop(final ItemInfo item, DragObject d, Rect finalRect,
             float scaleRelativeToDragLayer, int index, boolean itemReturnedOnFailedDrop) {
+        if (isLargeFolder()) {
+            app.lawnchair.workspace.LargeFolderRenderer.setDragAccepting(this, false);
+        }
         item.cellX = -1;
         item.cellY = -1;
         DragView animateView = d.dragView;
@@ -569,6 +579,19 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
     }
 
     private float getLocalCenterForIndex(int index, int curNumItems, int[] center) {
+        if (isLargeFolder()) {
+            app.lawnchair.workspace.LargeFolderPreviewLayout.LayoutResult layout =
+                    app.lawnchair.workspace.LargeFolderRenderer.computeLayout(this);
+            if (layout != null && !layout.getSlots().isEmpty()) {
+                int slotIdx = Math.min(index, layout.getSlots().size() - 1);
+                app.lawnchair.workspace.LargeFolderPreviewLayout.Bounds b =
+                        layout.getSlots().get(slotIdx).getBounds();
+                center[0] = Math.round(b.getCenterX());
+                center[1] = Math.round(b.getCenterY());
+                float dpIconSize = Math.max(1f, mActivity.getDeviceProfile().iconSizePx);
+                return layout.getSlotSize() / dpIconSize;
+            }
+        }
         mTmpParams = mPreviewItemManager.computePreviewItemDrawingParams(
                 Math.min(MAX_NUM_ITEMS_IN_PREVIEW, index), curNumItems, mTmpParams);
 
@@ -663,11 +686,28 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
         if (isLargeFolder()) {
             setPadding(0, 0, 0, 0);
-            if (mFolderName != null) {
-                mFolderName.setVisibility(INVISIBLE);
-            }
             super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+            if (mFolderName != null) {
+                mFolderName.setGravity(android.view.Gravity.CENTER_HORIZONTAL
+                        | android.view.Gravity.BOTTOM);
+                int bottomPad = app.lawnchair.workspace.LargeFolderRenderer
+                        .getBottomLabelPaddingPx(this);
+                mFolderName.setPadding(
+                        mFolderName.getPaddingLeft(),
+                        0,
+                        mFolderName.getPaddingRight(),
+                        bottomPad);
+            }
             return;
+        }
+        if (mFolderName != null) {
+            mFolderName.setGravity(android.view.Gravity.CENTER_HORIZONTAL
+                    | android.view.Gravity.TOP);
+            mFolderName.setPadding(
+                    mFolderName.getPaddingLeft(),
+                    0,
+                    mFolderName.getPaddingRight(),
+                    0);
         }
         boolean shouldCenterIcon = mActivity.getDeviceProfile().iconCenterVertically;
         if (shouldCenterIcon) {
@@ -683,10 +723,6 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
 
     /** Sets the visibility of the icon's title text */
     public void setTextVisible(boolean visible) {
-        if (isLargeFolder()) {
-            mFolderName.setVisibility(INVISIBLE);
-            return;
-        }
         if (visible) {
             mFolderName.setVisibility(VISIBLE);
         } else {

@@ -76,21 +76,28 @@ object LargeFolderPreviewLayout {
     )
 
     @JvmStatic
+    @JvmOverloads
     fun computeLayout(
         containerWidthPx: Float,
         containerHeightPx: Float,
         density: Float,
         isRtl: Boolean,
         itemCount: Int,
+        cardLeftInsetPx: Float = -1f,
+        cardTopInsetPx: Float = -1f,
+        cardRightInsetPx: Float = -1f,
+        cardBottomInsetPx: Float = -1f,
     ): LayoutResult? {
         if (containerWidthPx <= 0f || containerHeightPx <= 0f) return null
 
         val minSide = min(containerWidthPx, containerHeightPx)
         val outerMargin = max(2f * density, minSide * OUTER_MARGIN_RATIO)
-        val cardLeft = outerMargin
-        val cardTop = outerMargin
-        val cardRight = (containerWidthPx - outerMargin).coerceAtLeast(cardLeft)
-        val cardBottom = (containerHeightPx - outerMargin).coerceAtLeast(cardTop)
+        val cardLeft = if (cardLeftInsetPx >= 0f) cardLeftInsetPx else outerMargin
+        val cardTop = if (cardTopInsetPx >= 0f) cardTopInsetPx else outerMargin
+        val rightInset = if (cardRightInsetPx >= 0f) cardRightInsetPx else outerMargin
+        val bottomInset = if (cardBottomInsetPx >= 0f) cardBottomInsetPx else outerMargin
+        val cardRight = (containerWidthPx - rightInset).coerceAtLeast(cardLeft)
+        val cardBottom = (containerHeightPx - bottomInset).coerceAtLeast(cardTop)
         val cardBounds = Bounds(cardLeft, cardTop, cardRight, cardBottom)
 
         val cardMinSide = min(cardBounds.width, cardBounds.height)

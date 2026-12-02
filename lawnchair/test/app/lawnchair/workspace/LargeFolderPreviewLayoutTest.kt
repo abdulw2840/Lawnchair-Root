@@ -83,4 +83,27 @@ class LargeFolderPreviewLayoutTest {
         assertEquals(1, LargeFolderPreviewLayout.hitTestDirectSlotIndex(sixItems, sixItems.slots[1].bounds.centerX, sixItems.slots[1].bounds.centerY, 4f))
         assertEquals(-1, LargeFolderPreviewLayout.hitTestDirectSlotIndex(sixItems, overflowSlot.centerX, overflowSlot.centerY, 4f))
     }
+
+    @Test
+    fun respectsCustomInsetsForGridAndLabelAlignment() {
+        val layout = LargeFolderPreviewLayout.computeLayout(
+            containerWidthPx = 440f,
+            containerHeightPx = 500f,
+            density = 3f,
+            isRtl = false,
+            itemCount = 4,
+            cardLeftInsetPx = 28f,
+            cardTopInsetPx = 24f,
+            cardRightInsetPx = 28f,
+            cardBottomInsetPx = 68f,
+        )!!
+        assertEquals(28f, layout.cardBounds.left, 0.001f)
+        assertEquals(24f, layout.cardBounds.top, 0.001f)
+        assertEquals(412f, layout.cardBounds.right, 0.001f)
+        assertEquals(432f, layout.cardBounds.bottom, 0.001f)
+        val gridCenterX = (layout.slots[0].bounds.left + layout.slots[3].bounds.right) / 2f
+        val gridCenterY = (layout.slots[0].bounds.top + layout.slots[3].bounds.bottom) / 2f
+        assertEquals(layout.cardBounds.centerX, gridCenterX, 0.01f)
+        assertEquals(layout.cardBounds.centerY, gridCenterY, 0.01f)
+    }
 }

@@ -44,6 +44,10 @@ data class FolderAnimationData(
     val initialFolderScale: Float,
     /** initial size of preview background before animation */
     val initialFolderSize: Float,
+    /** initial width of preview background/card before animation */
+    val initialFolderWidth: Float,
+    /** initial height of preview background/card before animation */
+    val initialFolderHeight: Float,
     /** initial x offset of folder content */
     val previewOffsetX: Int,
     /** scaled offset X for folder preview */
@@ -86,11 +90,17 @@ data class FolderAnimationData(
             val baseIconSize: Float =
                 itemsInPreview.firstOrNull()?.let { getBubbleTextView(it).iconSize.toFloat() }
                     ?: mActivityContext.deviceProfile.iconSizePx.toFloat()
-            val initialFolderSize = if (isLargeCard) {
-                Math.min(largeCardBounds.width(), largeCardBounds.height()) * scaleRelativeToDragLayer
+            val initialFolderWidth = if (isLargeCard) {
+                largeCardBounds.width() * scaleRelativeToDragLayer
             } else {
                 (scaledFolderRadius * 2) * scaleRelativeToDragLayer
             }
+            val initialFolderHeight = if (isLargeCard) {
+                largeCardBounds.height() * scaleRelativeToDragLayer
+            } else {
+                (scaledFolderRadius * 2) * scaleRelativeToDragLayer
+            }
+            val initialFolderSize = Math.min(initialFolderWidth, initialFolderHeight)
             val initialFolderScale = previewSize / baseIconSize * scaleRelativeToDragLayer
 
             // Get offsets for Previews and Content
@@ -136,6 +146,8 @@ data class FolderAnimationData(
                 folderRadiusDifference = folderRadiusDifference,
                 initialFolderScale = initialFolderScale,
                 initialFolderSize = initialFolderSize,
+                initialFolderWidth = initialFolderWidth,
+                initialFolderHeight = initialFolderHeight,
                 previewOffsetX = initialPreviewItemOffsetX + contentOffsetX,
                 scaledPreviewOffsetX =
                     (initialPreviewItemOffsetX / scaleRelativeToDragLayer).toInt() +
