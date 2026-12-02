@@ -466,21 +466,8 @@ class RingerModePillView @JvmOverloads constructor(
         val swingAngle = if (animT < 1f) sin(animT * PI * 4.0).toFloat() * (1f - animT) * 16f else 0f
         canvas.save()
         canvas.rotate(swingAngle, cx, cy - r * 0.55f)
-        drawBellSilhouette(canvas, cx - r * 0.1f, cy, r * 0.88f, color, density)
+        drawBellSilhouette(canvas, cx, cy, r * 0.96f, color, density)
         canvas.restore()
-
-        val waveScale = if (animT < 1f) 0.78f + animT * 0.22f else 1f
-        val waveAlpha = if (animT < 1f) ((0.35f + 0.65f * animT) * 255).roundToInt() else 255
-        iconStrokePaint.color = ColorUtils.setAlphaComponent(color, waveAlpha)
-        iconStrokePaint.strokeWidth = 1.65f * density
-
-        val arcCenterX = cx + r * 0.32f
-        val r1 = r * 0.42f * waveScale
-        val r2 = r * 0.74f * waveScale
-        glyphBounds.set(arcCenterX - r1, cy - r1, arcCenterX + r1, cy + r1)
-        canvas.drawArc(glyphBounds, -42f, 84f, false, iconStrokePaint)
-        glyphBounds.set(arcCenterX - r2, cy - r2, arcCenterX + r2, cy + r2)
-        canvas.drawArc(glyphBounds, -44f, 88f, false, iconStrokePaint)
     }
 
     private fun drawBellSilhouette(

@@ -51,8 +51,12 @@ object WeatherCanvasRenderer {
         }
         val moonColor = when (themeStyle) {
             WidgetThemeStyle.MONOCHROME -> monoInk
-            WidgetThemeStyle.MATERIAL_YOU -> palette?.primary ?: Color.rgb(164, 210, 255)
-            WidgetThemeStyle.COLOR -> Color.rgb(164, 212, 255)
+
+            WidgetThemeStyle.MATERIAL_YOU -> Color.rgb(255, 213, 79).let { lunar ->
+                if (palette != null && !isDark) ColorUtils.blendARGB(lunar, palette.primary, 0.35f) else lunar
+            }
+
+            WidgetThemeStyle.COLOR -> Color.rgb(255, 213, 79)
         }
         val cloudColor = when (themeStyle) {
             WidgetThemeStyle.MONOCHROME -> ColorUtils.setAlphaComponent(monoInk, if (isDark || forceLightOnDarkBg) 232 else 220)
@@ -86,7 +90,7 @@ object WeatherCanvasRenderer {
                 if (isDay) {
                     drawSun(canvas, cx, cy, r * 0.92f, sunColor, animT, density, iconFillPaint, iconStrokePaint)
                 } else {
-                    drawMoon(canvas, cx, cy, r * 0.92f, moonColor, animT, density, iconFillPaint, iconStrokePaint, arcRect)
+                    drawMoon(canvas, cx, cy, r * 0.92f, moonColor, animT, iconFillPaint, shapePath)
                 }
             }
 
@@ -94,10 +98,11 @@ object WeatherCanvasRenderer {
                 val drift = if (animT < 1f) sin(animT * PI * 2.0).toFloat() * (1f - animT) * 2.0f * density else 0f
                 if (isDay) {
                     drawSun(canvas, cx - r * 0.28f, cy - r * 0.28f, r * 0.56f, sunColor, animT, density, iconFillPaint, iconStrokePaint)
+                    drawCloud(canvas, cx + r * 0.14f + drift, cy + r * 0.24f, r * 0.78f, cloudColor, iconFillPaint, arcRect)
                 } else {
-                    drawMoon(canvas, cx - r * 0.26f, cy - r * 0.28f, r * 0.52f, moonColor, animT, density, iconFillPaint, iconStrokePaint, arcRect)
+                    drawMoon(canvas, cx + r * 0.28f, cy - r * 0.26f, r * 0.58f, moonColor, animT, iconFillPaint, shapePath)
+                    drawCloud(canvas, cx - r * 0.10f + drift, cy + r * 0.24f, r * 0.78f, cloudColor, iconFillPaint, arcRect)
                 }
-                drawCloud(canvas, cx + r * 0.14f + drift, cy + r * 0.24f, r * 0.78f, cloudColor, iconFillPaint, arcRect)
             }
 
             3, 45, 48 -> {
@@ -147,7 +152,7 @@ object WeatherCanvasRenderer {
                 if (isDay) {
                     drawSun(canvas, cx, cy, r * 0.92f, sunColor, animT, density, iconFillPaint, iconStrokePaint)
                 } else {
-                    drawMoon(canvas, cx, cy, r * 0.92f, moonColor, animT, density, iconFillPaint, iconStrokePaint, arcRect)
+                    drawMoon(canvas, cx, cy, r * 0.92f, moonColor, animT, iconFillPaint, shapePath)
                 }
             }
         }
@@ -191,20 +196,30 @@ object WeatherCanvasRenderer {
         r: Float,
         color: Int,
         animT: Float,
-        density: Float,
         iconFillPaint: Paint,
-        iconStrokePaint: Paint,
-        arcRect: RectF,
+        shapePath: Path,
     ) {
         val rock = if (animT < 1f) sin(animT * PI * 2.0).toFloat() * (1f - animT) * 14f else 0f
+        val s = r / 9f
+        fun px(vx: Float) = cx + (vx - 12f) * s
+        fun py(vy: Float) = cy + (vy - 12f) * s
+
+        shapePath.reset()
+        shapePath.moveTo(px(12f), py(3f))
+        shapePath.cubicTo(px(7.03f), py(3f), px(3f), py(7.03f), px(3f), py(12f))
+        shapePath.cubicTo(px(3f), py(16.97f), px(7.03f), py(21f), px(12f), py(21f))
+        shapePath.cubicTo(px(16.97f), py(21f), px(21f), py(16.97f), px(21f), py(12f))
+        shapePath.cubicTo(px(21f), py(11.54f), px(20.96f), py(11.08f), px(20.9f), py(10.64f))
+        shapePath.cubicTo(px(19.92f), py(12.01f), px(18.32f), py(12.9f), px(16.5f), py(12.9f))
+        shapePath.cubicTo(px(13.52f), py(12.9f), px(11.1f), py(10.48f), px(11.1f), py(7.5f))
+        shapePath.cubicTo(px(11.1f), py(5.69f), px(11.99f), py(4.08f), px(13.36f), py(3.1f))
+        shapePath.cubicTo(px(12.92f), py(3.04f), px(12.46f), py(3f), px(12f), py(3f))
+        shapePath.close()
+
         canvas.save()
         canvas.rotate(rock, cx, cy)
-        iconStrokePaint.color = color
-        iconStrokePaint.strokeWidth = (r * 0.15f).coerceIn(1.8f * density, 3.2f * density)
-        arcRect.set(cx - r * 0.68f, cy - r * 0.68f, cx + r * 0.68f, cy + r * 0.68f)
-        canvas.drawArc(arcRect, -40f, 235f, false, iconStrokePaint)
         iconFillPaint.color = color
-        canvas.drawCircle(cx + r * 0.42f, cy - r * 0.46f, (r * 0.11f).coerceAtLeast(1.3f * density), iconFillPaint)
+        canvas.drawPath(shapePath, iconFillPaint)
         canvas.restore()
     }
 
