@@ -154,7 +154,7 @@ class LawnchairFloatingSurfaceView @JvmOverloads constructor(
     private fun getIcon(): View? {
         val contract = mContract ?: return null
         return mLauncher.getFirstHomeElementForAppClose(
-            null, /* StableViewInfo */
+            contract.stableViewInfo,
             contract.componentName.packageName,
             contract.user,
         )
@@ -166,7 +166,7 @@ class LawnchairFloatingSurfaceView @JvmOverloads constructor(
         val targetItem = if (icon is FolderIcon) {
             LaunchSourceResolver.findClosingItemInFolder(
                 icon,
-                null,
+                contract.stableViewInfo,
                 contract.componentName.packageName,
                 contract.user,
             )
@@ -207,6 +207,8 @@ class LawnchairFloatingSurfaceView @JvmOverloads constructor(
                 mSurfaceView.layoutParams = lp
                 mSurfaceView.requestLayout()
             }
+        } else if (icon == null) {
+            mIconPosition.set(0f, 0f, 0f, 0f)
         }
 
         if (mIcon != null && (iconChanged || !mIconBounds.isEmpty) && !mIconBounds.isEmpty) {

@@ -10,7 +10,6 @@ import android.content.Context
 import android.os.PowerManager
 import android.os.SystemClock
 import android.view.View
-import android.view.animation.PathInterpolator
 import app.lawnchair.LawnchairApp
 import app.lawnchair.LawnchairLauncher
 import com.android.launcher3.AbstractFloatingView
@@ -21,6 +20,7 @@ import com.android.launcher3.celllayout.CellLayoutLayoutParams
 import com.android.launcher3.folder.FolderIcon
 import com.android.launcher3.util.ScreenOnTracker
 import com.android.launcher3.views.FloatingIconViewCompanion
+import com.android.quickstep.util.ScalingWorkspaceRevealAnim
 
 /**
  * Coordinates genuine phone-unlock workspace reveal animations and conditional,
@@ -80,8 +80,8 @@ class HomeRevealController(
         TransitionDiagnostics.logLifecycle(launcher, "onNewIntent", "hasGnc=$hasGestureContract")
         if (!hasGestureContract) {
             recoverStuckHomeVisibilityIfNeeded("onNewIntent")
+            maybePlayUnlockRevealIfResumed(isFromUserPresent = false)
         }
-        maybePlayUnlockRevealIfResumed(isFromUserPresent = false)
     }
 
     fun onActivityResumed() {
@@ -312,14 +312,14 @@ class HomeRevealController(
                 val lp = child.layoutParams as? CellLayoutLayoutParams
                 val row = lp?.cellY ?: 0
                 val normalizedRow = (row.toFloat() / maxRow).coerceIn(0f, 1f)
-                val startScale = 0.90f + 0.04f * normalizedRow
-                val delayMs = (row * 16L).coerceAtMost(84L)
+                val startScale = 0.87f + 0.05f * normalizedRow
+                val delayMs = (row * 18L).coerceAtMost(90L)
                 targets.add(
                     RevealTarget(
                         view = child,
                         startScale = startScale,
-                        startTranslationY = baseTranslationY * (0.65f + 0.35f * normalizedRow),
-                        startAlpha = 0.70f,
+                        startTranslationY = baseTranslationY * (0.70f + 0.30f * normalizedRow),
+                        startAlpha = 0.25f,
                         delayMs = delayMs,
                     ),
                 )
@@ -330,10 +330,10 @@ class HomeRevealController(
             targets.add(
                 RevealTarget(
                     view = hotseat,
-                    startScale = 0.94f,
-                    startTranslationY = baseTranslationY * 0.7f,
-                    startAlpha = 0.75f,
-                    delayMs = 40L,
+                    startScale = 0.92f,
+                    startTranslationY = baseTranslationY * 0.75f,
+                    startAlpha = 0.35f,
+                    delayMs = 45L,
                 ),
             )
         }
@@ -343,8 +343,8 @@ class HomeRevealController(
     companion object {
         private const val UNLOCK_PENDING_WINDOW_MS = 3000L
         private const val REVEAL_COOLDOWN_MS = 550L
-        private const val UNLOCK_REVEAL_DURATION_MS = 380L
+        private const val UNLOCK_REVEAL_DURATION_MS = 520L
 
-        private val UNLOCK_INTERPOLATOR = PathInterpolator(0.18f, 0.9f, 0.25f, 1f)
+        private val UNLOCK_INTERPOLATOR = ScalingWorkspaceRevealAnim.SCALE_INTERPOLATOR
     }
 }

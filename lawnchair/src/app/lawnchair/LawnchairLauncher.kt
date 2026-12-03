@@ -92,6 +92,7 @@ import com.android.launcher3.views.OptionsPopupView
 import com.android.launcher3.views.OptionsPopupView.OptionItem
 import com.android.launcher3.widget.LauncherWidgetHolder
 import com.android.launcher3.widget.RoundedCornerEnforcement
+import com.android.quickstep.util.ScalingWorkspaceRevealAnim
 import com.android.systemui.plugins.shared.LauncherOverlayManager
 import com.android.systemui.shared.system.QuickStepContract
 import com.kieronquinn.app.smartspacer.sdk.client.SmartspacerClient
@@ -356,7 +357,10 @@ class LawnchairLauncher : QuickstepLauncher() {
     }
 
     override fun handleGestureContract(intent: Intent) {
-        if (!LawnchairApp.isRecentsEnabled && prefs.enableGnc.get()) {
+        if (!LawnchairApp.isRecentsEnabled &&
+            prefs.enableGnc.get() &&
+            GestureNavContract.isContractEnabled(intent)
+        ) {
             val gnc = GestureNavContract.fromIntent(intent)
             if (gnc != null) {
                 AbstractFloatingView.closeOpenViews(
@@ -366,6 +370,14 @@ class LawnchairLauncher : QuickstepLauncher() {
                 )
                 LawnchairFloatingSurfaceView.show(this, gnc)
             }
+            homeRevealController.cancelActiveReveal(restoreImmediately = false)
+            ScalingWorkspaceRevealAnim(
+                this,
+                null,
+                null,
+                playAlphaReveal = true,
+                playBlur = false,
+            ).start()
         }
     }
 

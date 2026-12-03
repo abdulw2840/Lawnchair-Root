@@ -24,6 +24,7 @@ import static com.android.launcher3.GestureNavContract.EXTRA_ENABLE_GESTURE_CONT
 import static com.android.launcher3.GestureNavContract.EXTRA_GESTURE_CONTRACT;
 import static com.android.launcher3.GestureNavContract.EXTRA_ICON_POSITION;
 import static com.android.launcher3.GestureNavContract.EXTRA_ICON_SURFACE;
+import static com.android.launcher3.GestureNavContract.EXTRA_LAUNCH_COOKIE;
 import static com.android.launcher3.GestureNavContract.EXTRA_ON_FINISH_CALLBACK;
 import static com.android.launcher3.GestureNavContract.EXTRA_REMOTE_CALLBACK;
 import static com.android.launcher3.anim.AnimatorListeners.forEndCallback;
@@ -465,6 +466,12 @@ public class RecentsWindowSwipeHandler extends AbsSwipeUpHandler<RecentsWindowMa
 
                 Bundle gestureNavContract = new Bundle();
                 gestureNavContract.putBoolean(EXTRA_ENABLE_GESTURE_CONTRACT, !mIsSwipeForSplit);
+                if (Utilities.ATLEAST_R
+                        && runningTaskInfo.launchCookies != null
+                        && !runningTaskInfo.launchCookies.isEmpty()) {
+                    gestureNavContract.putBinder(
+                            EXTRA_LAUNCH_COOKIE, runningTaskInfo.launchCookies.get(0));
+                }
                 gestureNavContract.putParcelable(EXTRA_COMPONENT_NAME, key.getComponent());
                 gestureNavContract.putParcelable(EXTRA_USER, UserHandle.of(key.userId));
                 gestureNavContract.putParcelable(
