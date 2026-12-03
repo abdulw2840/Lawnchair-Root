@@ -1867,21 +1867,6 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
                         ? Cuj.CUJ_LAUNCHER_APP_CLOSE_TO_HOME_FALLBACK
                         : Cuj.CUJ_LAUNCHER_APP_CLOSE_TO_HOME);
             }
-            if (!Flags.predictiveBackToHomePolish()) {
-                AnimatorListenerAdapter endListener = new AnimatorListenerAdapter() {
-                    @Override
-                    public void onAnimationEnd(Animator animation) {
-                        super.onAnimationEnd(animation);
-                        AccessibilityManagerCompat.sendTestProtocolEventToTest(
-                                mLauncher, WALLPAPER_OPEN_ANIMATION_FINISHED_MESSAGE);
-                    }
-                };
-                if (fromPredictiveBack && rectFSpringAnim != null) {
-                    rectFSpringAnim.addAnimatorListener(endListener);
-                } else {
-                    anim.addListener(endListener);
-                }
-            }
 
             // Only register the content animation for cancellation when state changes
             mLauncher.getStateManager().setCurrentAnimation(anim);
