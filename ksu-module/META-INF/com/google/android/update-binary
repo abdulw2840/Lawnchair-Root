@@ -1,0 +1,43 @@
+#!/sbin/sh
+#################
+# Initialization
+#################
+umask 022
+
+OUTFD=$2
+ZIPFILE=$3
+
+ui_print() {
+  echo -e "ui_print $1\nui_print" >> /proc/self/fd/$OUTFD
+}
+
+abort() {
+  ui_print "$1"
+  exit 1
+}
+
+set_perm() {
+  chown "$2:$3" "$1" || return 1
+  chmod "$4" "$1" || return 1
+}
+
+set_perm_recursive() {
+  find "$1" -type d 2>/dev/null | while read -r dir; do
+    set_perm "$dir" "$2" "$3" "$4" || return 1
+  done
+  find "$1" -type f -o -type l 2>/dev/null | while read -r file; do
+    set_perm "$file" "$2" "$3" "$5" || return 1
+  done
+}
+
+API=$(getprop ro.build.version.sdk)
+[ -n "$MODPATH" ] || MODPATH=/data/adb/modules_update/lawnchair_root_quickstep
+
+mkdir -p "$MODPATH"
+unzip -o "$ZIPFILE" -x 'META-INF/*' -d "$MODPATH" >&2 || abort "! Failed to extract module files"
+
+if [ -f "$MODPATH/customize.sh" ]; then
+  . "$MODPATH/customize.sh"
+fi
+
+exit 0

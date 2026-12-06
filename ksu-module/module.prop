@@ -1,0 +1,6 @@
+id=lawnchair_root_quickstep
+name=Lawnchair-Root Quickstep (Android 17)
+version=v1.0
+versionCode=1
+author=abdulw2840
+description=Systemlessly mounts Lawnchair-Root (app.lawnchair.nightly) as a privileged Recents provider and sets config_recentsComponentName via static RRO overlay without modifying NexusLauncherRelease.
