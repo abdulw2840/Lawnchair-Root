@@ -90,16 +90,6 @@ jobs:
         with:
           name: assembleLawnWithQuickstepNightlyRelease
           path: artifacts/nightly
-      - name: Write sign info
-        if: github.repository_owner == 'LawnchairLauncher' || github.repository_owner == 'abdulw2840'
-        run: |
-          if [ ! -z "${{ secrets.KEYSTORE }}" ]; then
-            echo storePassword='${{ secrets.KEYSTORE_PASSWORD }}' >> keystore.properties
-            echo keyAlias='${{ secrets.KEY_ALIAS }}' >> keystore.properties
-            echo keyPassword='${{ secrets.KEY_PASSWORD }}' >> keystore.properties
-            echo storeFile='${{ github.workspace }}/key.jks' >> keystore.properties
-            echo ${{ secrets.KEYSTORE }} | base64 --decode > ${{ github.workspace }}/key.jks
-          fi
       - name: Build KSU/Magisk module ZIP
         run: |
           APK_FILE=$(find artifacts/nightly -name "*.apk" | head -n 1)

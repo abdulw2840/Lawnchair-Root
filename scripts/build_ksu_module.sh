@@ -66,37 +66,24 @@ cp "$APK_PATH" "$STAGE_DIR/system/system_ext/priv-app/LawnchairRoot/LawnchairRoo
 
 OVERLAY_OUT="$STAGE_DIR/system/system_ext/overlay/LawnchairQuickstepOverlay/LawnchairQuickstepOverlay.apk"
 
-if [ -f "$ROOT_DIR/keystore.properties" ] && [ -f "$ROOT_DIR/key.jks" ]; then
-  KEY_ALIAS="$(sed -n "s/^keyAlias='\(.*\)'/\1/p" "$ROOT_DIR/keystore.properties")"
-  KEY_PASS="$(sed -n "s/^keyPassword='\(.*\)'/\1/p" "$ROOT_DIR/keystore.properties")"
-  STORE_PASS="$(sed -n "s/^storePassword='\(.*\)'/\1/p" "$ROOT_DIR/keystore.properties")"
-  "$APKSIGNER" sign \
-    --ks "$ROOT_DIR/key.jks" \
-    --ks-key-alias "$KEY_ALIAS" \
-    --ks-pass "pass:$STORE_PASS" \
-    --key-pass "pass:$KEY_PASS" \
-    --out "$OVERLAY_OUT" \
-    "$OVERLAY_BUILD/overlay-aligned.apk"
-else
-  KEYSTORE_TMP="$WORK_DIR/overlay.p12"
-  keytool -genkeypair \
-    -v \
-    -keystore "$KEYSTORE_TMP" \
-    -storetype PKCS12 \
-    -storepass android \
-    -alias overlay \
-    -keypass android \
-    -keyalg RSA \
-    -keysize 2048 \
-    -validity 10000 \
-    -dname "CN=LawnchairQuickstepOverlay" >/dev/null 2>&1
-  "$APKSIGNER" sign \
-    --ks "$KEYSTORE_TMP" \
-    --ks-pass pass:android \
-    --key-pass pass:android \
-    --out "$OVERLAY_OUT" \
-    "$OVERLAY_BUILD/overlay-aligned.apk"
-fi
+KEYSTORE_TMP="$WORK_DIR/overlay.p12"
+keytool -genkeypair \
+  -v \
+  -keystore "$KEYSTORE_TMP" \
+  -storetype PKCS12 \
+  -storepass android \
+  -alias overlay \
+  -keypass android \
+  -keyalg RSA \
+  -keysize 2048 \
+  -validity 10000 \
+  -dname "CN=LawnchairQuickstepOverlay" >/dev/null 2>&1
+"$APKSIGNER" sign \
+  --ks "$KEYSTORE_TMP" \
+  --ks-pass pass:android \
+  --key-pass pass:android \
+  --out "$OVERLAY_OUT" \
+  "$OVERLAY_BUILD/overlay-aligned.apk"
 
 mkdir -p "$(dirname "$OUTPUT_ZIP")"
 rm -f "$OUTPUT_ZIP"
