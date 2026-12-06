@@ -44,7 +44,7 @@ import android.view.MotionEvent
 import android.view.RemoteAnimationTarget
 import android.view.SurfaceControl
 import android.view.SurfaceControl.Transaction
-import android.window.DesktopModeFlags.ENABLE_DESKTOP_WINDOWING_TASKBAR_RUNNING_APPS
+import com.android.quickstep.util.DesktopFlagsCompat
 import android.window.IOnBackInvokedCallback
 import android.window.RemoteTransition
 import android.window.TaskSnapshot
@@ -1199,7 +1199,7 @@ class SystemUiProxy @Inject constructor(@ApplicationContext private val context:
     private fun shouldEnableRunningTasksForDesktopMode(): Boolean =
         DesktopModeStatus.canEnterDesktopMode(context) &&
             if (Utilities.ATLEAST_BAKLAVA) {
-                ENABLE_DESKTOP_WINDOWING_TASKBAR_RUNNING_APPS.isTrue
+                DesktopFlagsCompat.isModeFlagTrue("ENABLE_DESKTOP_WINDOWING_TASKBAR_RUNNING_APPS")
             } else {
                 false
             }

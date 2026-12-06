@@ -99,8 +99,7 @@ import android.view.ViewTreeObserver.OnScrollChangedListener;
 import android.view.WindowInsets;
 import android.view.animation.Interpolator;
 import android.widget.Toast;
-import android.window.DesktopExperienceFlags;
-import android.window.DesktopModeFlags;
+import com.android.quickstep.util.DesktopFlagsCompat;
 import android.window.PictureInPictureSurfaceTransaction;
 import android.window.TransitionInfo;
 import android.window.WindowAnimationState;
@@ -1332,7 +1331,7 @@ public abstract class AbsSwipeUpHandler<
 
         if (DesktopModeStatus.canEnterDesktopMode(mContext)
                 && !(false
-                && DesktopModeFlags.ENABLE_DESKTOP_WINDOWING_QUICK_SWITCH.isTrue())) {
+                && DesktopFlagsCompat.isModeFlagTrue("ENABLE_DESKTOP_WINDOWING_QUICK_SWITCH"))) {
             if ((nextPageTaskView instanceof DesktopTaskView
                     || currentPageTaskView instanceof DesktopTaskView)
                     && endTarget == NEW_TASK) {
@@ -1508,7 +1507,7 @@ public abstract class AbsSwipeUpHandler<
 
         if (DesktopModeStatus.canEnterDesktopMode(mContext)
                 && !(false
-                && DesktopModeFlags.ENABLE_DESKTOP_WINDOWING_QUICK_SWITCH.isTrue())) {
+                && DesktopFlagsCompat.isModeFlagTrue("ENABLE_DESKTOP_WINDOWING_QUICK_SWITCH"))) {
             if (mRecentsView != null && (mRecentsView.getCurrentPageTaskView() != null
                     && !(mRecentsView.getCurrentPageTaskView() instanceof DesktopTaskView))) {
                 ActiveGestureLog.INSTANCE.trackEvent(ActiveGestureErrorDetector.GestureEvent
@@ -1563,7 +1562,7 @@ public abstract class AbsSwipeUpHandler<
                 events.add(mLogDirectionUpOrLeft ? LAUNCHER_QUICKSWITCH_LEFT
                         : LAUNCHER_QUICKSWITCH_RIGHT);
                 if (targetTaskView != null && DesktopModeStatus.canEnterDesktopMode(mContext)
-                        && DesktopModeFlags.ENABLE_DESKTOP_WINDOWING_QUICK_SWITCH.isTrue()) {
+                        && DesktopFlagsCompat.isModeFlagTrue("ENABLE_DESKTOP_WINDOWING_QUICK_SWITCH")) {
                     if (targetTaskView.getType() == TaskViewType.DESKTOP) {
                         events.add(LAUNCHER_QUICKSWITCH_ENTER_DESKTOP_MODE);
                     } else if (mPreviousTaskViewType == TaskViewType.DESKTOP) {
@@ -1692,11 +1691,8 @@ public abstract class AbsSwipeUpHandler<
             boolean enableDesktopWindowingPipCompat = false;
             // Literal int because https://github.com/LawnchairLauncher/lawnchair/issues/6817
             if (Build.VERSION.SDK_INT >= 36 && Build.VERSION.SDK_INT_FULL >= 3600001) {
-                try {
-                    enableDesktopWindowingPipCompat = DesktopExperienceFlags.ENABLE_DESKTOP_WINDOWING_PIP.isTrue();
-                } catch (Exception e) {
-                    Log.d("LC-AbsSwipeUpHandler", "Failed to get ENABLE_DESKTOP_WINDOWING_PIP flag, defaulting to false", e);
-                }
+                enableDesktopWindowingPipCompat = DesktopFlagsCompat.isExperienceFlagTrue(
+                        "ENABLE_DESKTOP_WINDOWING_PIP", false);
             }
             
             final boolean swipeUpInDesktopWindowing =
@@ -2440,7 +2436,7 @@ public abstract class AbsSwipeUpHandler<
 
         if (DesktopModeStatus.canEnterDesktopMode(mContext)
                 && !(false
-                        && DesktopModeFlags.ENABLE_DESKTOP_WINDOWING_QUICK_SWITCH.isTrue())) {
+                        && DesktopFlagsCompat.isModeFlagTrue("ENABLE_DESKTOP_WINDOWING_QUICK_SWITCH"))) {
             if (mRecentsView.getNextPageTaskView() instanceof DesktopTaskView
                     || mRecentsView.getCurrentPageTaskView() instanceof DesktopTaskView) {
                 mRecentsViewScrollLinked = false;

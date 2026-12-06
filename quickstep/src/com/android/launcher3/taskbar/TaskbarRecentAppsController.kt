@@ -17,8 +17,7 @@ package com.android.launcher3.taskbar
 
 import android.content.Context
 import android.util.Log
-import android.window.DesktopExperienceFlags
-import android.window.DesktopModeFlags
+import com.android.quickstep.util.DesktopFlagsCompat
 import androidx.annotation.VisibleForTesting
 import com.android.launcher3.BubbleTextView.RunningAppState
 import com.android.launcher3.Flags
@@ -52,7 +51,7 @@ class TaskbarRecentAppsController(
     var canShowRunningApps =
         DesktopModeStatus.canEnterDesktopMode(context) &&
             if (Utilities.ATLEAST_BAKLAVA_1) {
-                DesktopModeFlags.ENABLE_DESKTOP_WINDOWING_TASKBAR_RUNNING_APPS.isTrue
+                DesktopFlagsCompat.isModeFlagTrue("ENABLE_DESKTOP_WINDOWING_TASKBAR_RUNNING_APPS")
             } else {
                 false
             }
@@ -66,7 +65,7 @@ class TaskbarRecentAppsController(
 
     val enableRecentTasksThrottle =
         if (Utilities.ATLEAST_BAKLAVA_1) {
-            DesktopExperienceFlags.ENABLE_TASKBAR_RECENT_TASKS_THROTTLE_BUGFIX.isTrue
+            DesktopFlagsCompat.isExperienceFlagTrue("ENABLE_TASKBAR_RECENT_TASKS_THROTTLE_BUGFIX")
         } else {
             false
         }

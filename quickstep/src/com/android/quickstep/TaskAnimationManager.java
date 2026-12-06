@@ -35,7 +35,7 @@ import android.content.Intent;
 import android.os.SystemProperties;
 import android.util.Log;
 import android.view.RemoteAnimationTarget;
-import android.window.DesktopExperienceFlags;
+import com.android.quickstep.util.DesktopFlagsCompat;
 import android.window.TransitionInfo;
 
 import androidx.annotation.NonNull;
@@ -393,7 +393,7 @@ public class TaskAnimationManager implements RecentsAnimationCallbacks.RecentsAn
      * @param homeAction The lambda to execute for the standard home action on the default display.
      */
     public void maybeStartHomeAction(Runnable homeAction) {
-        if (!DesktopExperienceFlags.ENABLE_REJECT_HOME_TRANSITION.isTrue()) {
+        if (!DesktopFlagsCompat.isExperienceFlagTrue("ENABLE_REJECT_HOME_TRANSITION")) {
           homeAction.run();
           return;
         }

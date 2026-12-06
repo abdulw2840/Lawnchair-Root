@@ -19,7 +19,7 @@ package com.android.launcher3.taskbar
 import android.content.Context
 import android.util.SparseArray
 import android.view.View
-import android.window.DesktopExperienceFlags
+import com.android.quickstep.util.DesktopFlagsCompat
 import androidx.annotation.VisibleForTesting
 import com.android.launcher3.DeviceProfile
 import com.android.launcher3.LauncherAppState
@@ -106,7 +106,7 @@ class PinToTaskbarShortcut<T>(
 
     companion object {
         fun isPinningAppWithContextMenuEnabled(context: TaskbarActivityContext): Boolean =
-            DesktopExperienceFlags.ENABLE_PINNING_APP_WITH_CONTEXT_MENU.isTrue &&
+            DesktopFlagsCompat.isExperienceFlagTrue("ENABLE_PINNING_APP_WITH_CONTEXT_MENU") &&
                 context.isTaskbarShowingDesktopTasks
     }
 }

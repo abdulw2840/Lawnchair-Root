@@ -273,8 +273,13 @@ public abstract class RemoteAnimationRunnerCompat extends IRemoteAnimationRunner
             SurfaceControl.Transaction startTransaction
     ) {
         checkArgument(isOpeningMode(launcherChange.getMode()));
-        if (!isClosingType(info.getType())
-                && !ENABLE_DESKTOP_WINDOWING_EXIT_BY_MINIMIZE_TRANSITION_BUGFIX.isTrue()) {
+        boolean exitByMinimizeBugfix = true;
+        try {
+            exitByMinimizeBugfix = ENABLE_DESKTOP_WINDOWING_EXIT_BY_MINIMIZE_TRANSITION_BUGFIX.isTrue();
+        } catch (NoSuchFieldError ignored) {
+            // Graduated/removed in Android 17 (API 37)
+        }
+        if (!isClosingType(info.getType()) && !exitByMinimizeBugfix) {
             return;
         }
         for (int i = info.getChanges().size() - 1; i >= 0; --i) {
