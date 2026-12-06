@@ -50,6 +50,7 @@ import com.android.internal.app.IVoiceInteractionManagerService;
 import com.android.systemui.shared.recents.model.Task;
 import com.android.systemui.shared.recents.model.ThumbnailData;
 
+import java.lang.reflect.Method;
 import java.util.List;
 
 public class ActivityManagerWrapper {
@@ -131,15 +132,27 @@ public class ActivityManagerWrapper {
         return tasks.toArray(new RunningTaskInfo[tasks.size()]);
     }
 
+    private static volatile boolean sTaskSnapshotManagerInitialized;
+    private static Object sTaskSnapshotManager;
+    private static Method sConvertRetrieveFlagMethod;
+    private static Method sTsmGetTaskSnapshotMethod;
+    private static Method sTsmTakeTaskSnapshotMethod;
+
     /**
      * @return the task snapshot for the given {@param taskId}.
      */
     public @NonNull ThumbnailData getTaskThumbnail(int taskId, boolean isLowResolution) {
         TaskSnapshot snapshot = null;
-        try {
-            snapshot = getService().getTaskSnapshot(taskId, isLowResolution);
-        } catch (RemoteException e) {
-            Log.w(TAG, "Failed to retrieve task snapshot", e);
+        if (Build.VERSION.SDK_INT >= 37) {
+            snapshot = getTaskSnapshotV37(taskId, isLowResolution);
+        } else {
+            try {
+                snapshot = getService().getTaskSnapshot(taskId, isLowResolution);
+            } catch (RemoteException e) {
+                Log.w(TAG, "Failed to retrieve task snapshot", e);
+            } catch (NoSuchMethodError e) {
+                snapshot = getTaskSnapshotV37(taskId, isLowResolution);
+            }
         }
         if (snapshot != null) {
             return ThumbnailData.fromSnapshot(snapshot);
@@ -156,15 +169,73 @@ public class ActivityManagerWrapper {
     @NonNull
     public ThumbnailData takeTaskThumbnail(int taskId) {
         TaskSnapshot snapshot = null;
-        try {
-            snapshot = getService().takeTaskSnapshot(taskId, /* updateCache= */ true);
-        } catch (RemoteException e) {
-            Log.w(TAG, "Failed to take task snapshot", e);
+        if (Build.VERSION.SDK_INT >= 37) {
+            snapshot = takeTaskSnapshotV37(taskId, /* updateCache= */ true);
+        } else {
+            try {
+                snapshot = getService().takeTaskSnapshot(taskId, /* updateCache= */ true);
+            } catch (RemoteException e) {
+                Log.w(TAG, "Failed to take task snapshot", e);
+            } catch (NoSuchMethodError e) {
+                snapshot = takeTaskSnapshotV37(taskId, /* updateCache= */ true);
+            }
         }
         if (snapshot != null) {
             return ThumbnailData.fromSnapshot(snapshot);
         } else {
             return new ThumbnailData();
+        }
+    }
+
+    @Nullable
+    private static TaskSnapshot getTaskSnapshotV37(int taskId, boolean isLowResolution) {
+        try {
+            ensureTaskSnapshotManagerV37();
+            if (sTaskSnapshotManager == null || sConvertRetrieveFlagMethod == null
+                    || sTsmGetTaskSnapshotMethod == null) {
+                return null;
+            }
+            int resolution = (int) sConvertRetrieveFlagMethod.invoke(null, isLowResolution);
+            return (TaskSnapshot) sTsmGetTaskSnapshotMethod.invoke(
+                    sTaskSnapshotManager, taskId, resolution);
+        } catch (Throwable t) {
+            Log.w(TAG, "Failed to retrieve task snapshot via TaskSnapshotManager", t);
+            return null;
+        }
+    }
+
+    @Nullable
+    private static TaskSnapshot takeTaskSnapshotV37(int taskId, boolean updateCache) {
+        try {
+            ensureTaskSnapshotManagerV37();
+            if (sTaskSnapshotManager == null || sTsmTakeTaskSnapshotMethod == null) {
+                return null;
+            }
+            return (TaskSnapshot) sTsmTakeTaskSnapshotMethod.invoke(
+                    sTaskSnapshotManager, taskId, updateCache);
+        } catch (Throwable t) {
+            Log.w(TAG, "Failed to take task snapshot via TaskSnapshotManager", t);
+            return null;
+        }
+    }
+
+    private static void ensureTaskSnapshotManagerV37() throws Exception {
+        if (sTaskSnapshotManagerInitialized) {
+            return;
+        }
+        synchronized (ActivityManagerWrapper.class) {
+            if (sTaskSnapshotManagerInitialized) {
+                return;
+            }
+            Class<?> tsmClass = Class.forName("android.window.TaskSnapshotManager");
+            sTaskSnapshotManager = tsmClass.getMethod("getInstance").invoke(null);
+            sConvertRetrieveFlagMethod =
+                    tsmClass.getMethod("convertRetrieveFlag", boolean.class);
+            sTsmGetTaskSnapshotMethod =
+                    tsmClass.getMethod("getTaskSnapshot", int.class, int.class);
+            sTsmTakeTaskSnapshotMethod =
+                    tsmClass.getMethod("takeTaskSnapshot", int.class, boolean.class);
+            sTaskSnapshotManagerInitialized = true;
         }
     }
 
