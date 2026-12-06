@@ -82,8 +82,10 @@ keytool -genkeypair \
   --ks "$KEYSTORE_TMP" \
   --ks-pass pass:android \
   --key-pass pass:android \
+  --v4-signing-enabled false \
   --out "$OVERLAY_OUT" \
   "$OVERLAY_BUILD/overlay-aligned.apk"
+rm -f "$OVERLAY_OUT.idsig"
 
 mkdir -p "$(dirname "$OUTPUT_ZIP")"
 rm -f "$OUTPUT_ZIP"

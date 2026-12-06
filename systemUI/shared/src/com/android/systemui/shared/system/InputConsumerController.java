@@ -20,6 +20,7 @@ import static android.view.Display.DEFAULT_DISPLAY;
 import static android.view.WindowManager.INPUT_CONSUMER_RECENTS_ANIMATION;
 
 import android.os.Binder;
+import android.os.Build;
 import android.os.IBinder;
 import android.os.Looper;
 import android.os.RemoteException;
@@ -137,18 +138,45 @@ public class InputConsumerController {
      */
     public void registerInputConsumer() {
         if (mInputEventReceiver == null) {
-            final InputChannel inputChannel = new InputChannel();
+            InputChannel inputChannel = new InputChannel();
             try {
                 mWindowManager.destroyInputConsumer(mToken, DEFAULT_DISPLAY);
-                mWindowManager.createInputConsumer(mToken, mName, DEFAULT_DISPLAY, inputChannel);
+                if (Build.VERSION.SDK_INT >= 37) {
+                    inputChannel = createInputConsumerV37();
+                } else {
+                    try {
+                        mWindowManager.createInputConsumer(
+                                mToken, mName, DEFAULT_DISPLAY, inputChannel);
+                    } catch (NoSuchMethodError e) {
+                        inputChannel = createInputConsumerV37();
+                    }
+                }
             } catch (RemoteException e) {
                 Log.e(TAG, "Failed to create input consumer", e);
+            }
+            if (inputChannel == null) {
+                Log.e(TAG, "createInputConsumer returned null InputChannel");
+                return;
             }
             mInputEventReceiver = new InputEventReceiver(inputChannel, Looper.myLooper(),
                     Choreographer.getInstance());
             if (mRegistrationListener != null) {
                 mRegistrationListener.onRegistrationChanged(true /* isRegistered */);
             }
+        }
+    }
+
+    private InputChannel createInputConsumerV37() throws RemoteException {
+        try {
+            return (InputChannel) IWindowManager.class
+                    .getMethod("createInputConsumer", IBinder.class, String.class, int.class)
+                    .invoke(mWindowManager, mToken, mName, DEFAULT_DISPLAY);
+        } catch (ReflectiveOperationException e) {
+            Throwable cause = e.getCause();
+            if (cause instanceof RemoteException) {
+                throw (RemoteException) cause;
+            }
+            throw new RuntimeException("Failed to invoke Android 17 createInputConsumer", e);
         }
     }
 

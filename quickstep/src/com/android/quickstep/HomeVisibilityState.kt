@@ -16,6 +16,8 @@
 
 package com.android.quickstep
 
+import android.os.IBinder
+import android.os.Parcel
 import android.os.RemoteException
 import android.util.Log
 import android.view.InsetsState
@@ -23,6 +25,7 @@ import android.view.WindowInsets
 import com.android.launcher3.Utilities
 import com.android.launcher3.config.FeatureFlags
 import com.android.launcher3.util.Executors
+import com.android.wm.shell.shared.IHomeTransitionListener
 import com.android.wm.shell.shared.IHomeTransitionListener.Stub
 import com.android.wm.shell.shared.IShellTransitions
 
@@ -45,6 +48,30 @@ class HomeVisibilityState {
         try {
             transitions?.setHomeTransitionListener(
                 object : Stub() {
+                    override fun onTransact(
+                        code: Int,
+                        data: Parcel,
+                        reply: Parcel?,
+                        flags: Int,
+                    ): Boolean {
+                        if (Utilities.ATLEAST_CINNAMON_BUN &&
+                            code == IBinder.FIRST_CALL_TRANSACTION
+                        ) {
+                            data.enforceInterface(IHomeTransitionListener.DESCRIPTOR)
+                            val isVisible = data.readBoolean()
+                            if (data.dataAvail() > 0) {
+                                data.readBoolean() // keyguardGoingAwayOrWaking
+                            }
+                            if (data.dataAvail() > 0) {
+                                data.readBoolean() // behindDesktop
+                            }
+                            data.enforceNoDataAvail()
+                            onHomeVisibilityChanged(isVisible)
+                            return true
+                        }
+                        return super.onTransact(code, data, reply, flags)
+                    }
+
                     override fun onHomeVisibilityChanged(isVisible: Boolean) {
                         Utilities.postAsyncCallback(Executors.MAIN_EXECUTOR.handler) {
                             isHomeVisible = isVisible

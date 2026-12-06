@@ -250,7 +250,25 @@ class SystemUiProxy @Inject constructor(@ApplicationContext private val context:
 
     fun onBackEvent(backEvent: KeyEvent?) =
         executeWithErrorLog({ "Failed call onBackPressed" }) {
-            systemUiProxy?.onBackEvent(backEvent)
+            val proxy = systemUiProxy ?: return@executeWithErrorLog
+            if (Utilities.ATLEAST_CINNAMON_BUN) {
+                val data = Parcel.obtain(proxy.asBinder())
+                try {
+                    data.writeInterfaceToken(ISystemUiProxy.DESCRIPTOR)
+                    data.writeTypedObject(backEvent, 0)
+                    data.writeInt(0)
+                    proxy.asBinder().transact(
+                        LC_TRANSACTION_onBackEvent,
+                        data,
+                        null,
+                        IBinder.FLAG_ONEWAY,
+                    )
+                } finally {
+                    data.recycle()
+                }
+            } else {
+                proxy.onBackEvent(backEvent)
+            }
         }
 
     fun onImeSwitcherPressed() =
@@ -941,10 +959,45 @@ class SystemUiProxy @Inject constructor(@ApplicationContext private val context:
     fun registerRemoteTransition(remoteTransition: RemoteTransition?, filter: TransitionFilter) {
         remoteTransition ?: return
         executeWithErrorLog({ "Failed call registerRemoteTransition" }) {
-            shellTransitions?.registerRemote(filter, remoteTransition)
+            val transitions = shellTransitions ?: return@executeWithErrorLog
+            if (Utilities.ATLEAST_CINNAMON_BUN &&
+                attachFilterToRemoteTransition(remoteTransition, filter)
+            ) {
+                val data = Parcel.obtain(transitions.asBinder())
+                val reply = Parcel.obtain()
+                try {
+                    data.writeInterfaceToken(IShellTransitions.DESCRIPTOR)
+                    data.writeTypedObject(remoteTransition, 0)
+                    transitions.asBinder().transact(
+                        LC_TRANSACTION_registerRemote,
+                        data,
+                        reply,
+                        0,
+                    )
+                    reply.readException()
+                } finally {
+                    reply.recycle()
+                    data.recycle()
+                }
+            } else {
+                transitions.registerRemote(filter, remoteTransition)
+            }
         }
         remoteTransitions.putIfAbsent(remoteTransition, filter)
     }
+
+    private fun attachFilterToRemoteTransition(
+        remoteTransition: RemoteTransition,
+        filter: TransitionFilter,
+    ): Boolean =
+        try {
+            RemoteTransition::class.java
+                .getMethod("setFilter", TransitionFilter::class.java)
+                .invoke(remoteTransition, filter)
+            true
+        } catch (_: Throwable) {
+            false
+        }
 
     fun unregisterRemoteTransition(remoteTransition: RemoteTransition?) {
         executeWithErrorLog({ "Failed call unregisterRemoteTransition" }) {
@@ -1351,6 +1404,30 @@ class SystemUiProxy @Inject constructor(@ApplicationContext private val context:
             reply: Parcel?,
             flags: Int,
         ): Boolean {
+            if (Utilities.ATLEAST_CINNAMON_BUN &&
+                code == LC_TRANSACTION_onAnimationStart_CinnamonBun
+            ) {
+                data.enforceInterface(IRecentsAnimationRunner.DESCRIPTOR)
+                val controller = IRecentsAnimationController.Stub.asInterface(
+                    data.readStrongBinder()
+                )
+                val apps = data.createTypedArray(RemoteAnimationTarget.CREATOR)
+                val wallpapers = data.createTypedArray(RemoteAnimationTarget.CREATOR)
+                val homeContentInsets = data.readTypedObject(Rect.CREATOR)
+                val extras = data.readTypedObject(Bundle.CREATOR)
+                val transitionInfo = data.readTypedObject(TransitionInfo.CREATOR)
+                data.enforceNoDataAvail()
+                onAnimationStart(
+                    controller,
+                    apps,
+                    wallpapers,
+                    homeContentInsets,
+                    null,
+                    extras,
+                    transitionInfo,
+                )
+                return true
+            }
             if (usesNothingOs4BaklavaInitialRecentsTransitionAidl()
                     && code == LC_TRANSACTION_onAnimationStartWithSurfaceTransaction) {
                 // LC-Note: What even the fuck this is (this handles a Nothing OS 4 binder transaction)
@@ -1498,6 +1575,20 @@ class SystemUiProxy @Inject constructor(@ApplicationContext private val context:
         /** LC-Note: onAnimationStartWithSurfaceTransac binder code */
         private const val LC_TRANSACTION_onAnimationStartWithSurfaceTransaction =
             IBinder.FIRST_CALL_TRANSACTION + 4
+
+        /**
+         * LC-Note: Android 17 IRecentsAnimationRunner.onAnimationStart
+         * (6 args, no minimizedHomeBounds)
+         */
+        private const val LC_TRANSACTION_onAnimationStart_CinnamonBun =
+            IBinder.FIRST_CALL_TRANSACTION + 2
+
+        /** LC-Note: IShellTransitions.registerRemote binder code */
+        private const val LC_TRANSACTION_registerRemote =
+            IBinder.FIRST_CALL_TRANSACTION + 1
+
+        /** LC-Note: ISystemUiProxy.onBackEvent binder code */
+        private const val LC_TRANSACTION_onBackEvent = 44
 
         /** LC-Note: Should use AOSP 16.0 recents transition AIDL? */
         private fun usesAOSPBaklavaInitialRecentsTransitionAidl(): Boolean {
