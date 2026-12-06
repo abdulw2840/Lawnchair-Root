@@ -124,9 +124,11 @@ class LawnQsbLayout(context: Context, attrs: AttributeSet?) : FrameLayout(contex
                                         QsbIconId.MIC -> voiceIntent?.let {
                                             launcher.startActivitySafely(this@LawnQsbLayout, it, null)
                                         }
+
                                         QsbIconId.LENS -> lensIntent?.let {
                                             launcher.startActivitySafely(this@LawnQsbLayout, it, null)
                                         }
+
                                         else -> null
                                     }
                                 }

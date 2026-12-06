@@ -33,6 +33,7 @@ import com.android.launcher3.anim.PendingAnimation
 import com.android.launcher3.uioverrides.QuickstepLauncher
 import com.android.launcher3.util.EventLogArray
 import com.android.launcher3.util.Executors.MAIN_EXECUTOR
+import com.android.quickstep.util.RingAppearAnimation
 import com.android.systemui.shared.system.InteractionJankMonitorWrapper
 import com.android.systemui.shared.system.smartspace.ILauncherUnlockAnimationController
 import com.android.systemui.shared.system.smartspace.SmartspaceState

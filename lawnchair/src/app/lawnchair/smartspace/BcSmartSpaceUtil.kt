@@ -10,6 +10,7 @@ import android.provider.CalendarContract
 import android.util.Log
 import android.view.View
 import app.lawnchair.smartspace.model.SmartspaceAction
+import com.android.launcher3.BaseActivity
 import com.android.launcher3.R
 import com.android.launcher3.Utilities
 import com.android.launcher3.views.ActivityContext
@@ -42,7 +43,7 @@ object BcSmartSpaceUtil {
         }
         view.setOnClickListener {
             runCatching {
-                val activityContext = ActivityContext.lookupContextNoThrow(view.context)
+                val activityContext = ActivityContext.lookupContextNoThrow<BaseActivity>(view.context)
                 if (action.intent != null) {
                     if (activityContext != null) {
                         activityContext.startActivitySafely(view, action.intent, null)

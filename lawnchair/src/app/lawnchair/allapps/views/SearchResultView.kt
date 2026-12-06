@@ -12,6 +12,7 @@ import app.lawnchair.search.adapter.START_PAGE
 import app.lawnchair.search.adapter.SearchTargetCompat
 import app.lawnchair.search.adapter.WEB_SUGGESTION
 import com.android.app.search.LayoutType
+import com.android.launcher3.BaseActivity
 import com.android.launcher3.views.ActivityContext
 
 sealed interface SearchResultView {
@@ -54,7 +55,7 @@ sealed interface SearchResultView {
         sourceView: View? = null,
     ) {
         searchTargetIntent.resolveActivity(context.packageManager)?.let {
-            val activityContext = ActivityContext.lookupContextNoThrow(context)
+            val activityContext = ActivityContext.lookupContextNoThrow<BaseActivity>(context)
             if (activityContext != null) {
                 activityContext.startActivitySafely(sourceView, searchTargetIntent, null)
             } else {
