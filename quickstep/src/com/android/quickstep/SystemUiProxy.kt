@@ -250,24 +250,26 @@ class SystemUiProxy @Inject constructor(@ApplicationContext private val context:
 
     fun onBackEvent(backEvent: KeyEvent?) =
         executeWithErrorLog({ "Failed call onBackPressed" }) {
-            val proxy = systemUiProxy ?: return@executeWithErrorLog
-            if (Utilities.ATLEAST_CINNAMON_BUN) {
-                val data = Parcel.obtain(proxy.asBinder())
-                try {
-                    data.writeInterfaceToken(ISystemUiProxy.DESCRIPTOR)
-                    data.writeTypedObject(backEvent, 0)
-                    data.writeInt(0)
-                    proxy.asBinder().transact(
-                        LC_TRANSACTION_onBackEvent,
-                        data,
-                        null,
-                        IBinder.FLAG_ONEWAY,
-                    )
-                } finally {
-                    data.recycle()
+            val proxy = systemUiProxy
+            if (proxy != null) {
+                if (Utilities.ATLEAST_CINNAMON_BUN) {
+                    val data = Parcel.obtain(proxy.asBinder())
+                    try {
+                        data.writeInterfaceToken(ISystemUiProxy.DESCRIPTOR)
+                        data.writeTypedObject(backEvent, 0)
+                        data.writeInt(0)
+                        proxy.asBinder().transact(
+                            LC_TRANSACTION_onBackEvent,
+                            data,
+                            null,
+                            IBinder.FLAG_ONEWAY,
+                        )
+                    } finally {
+                        data.recycle()
+                    }
+                } else {
+                    proxy.onBackEvent(backEvent)
                 }
-            } else {
-                proxy.onBackEvent(backEvent)
             }
         }
 
@@ -959,28 +961,30 @@ class SystemUiProxy @Inject constructor(@ApplicationContext private val context:
     fun registerRemoteTransition(remoteTransition: RemoteTransition?, filter: TransitionFilter) {
         remoteTransition ?: return
         executeWithErrorLog({ "Failed call registerRemoteTransition" }) {
-            val transitions = shellTransitions ?: return@executeWithErrorLog
-            if (Utilities.ATLEAST_CINNAMON_BUN &&
-                attachFilterToRemoteTransition(remoteTransition, filter)
-            ) {
-                val data = Parcel.obtain(transitions.asBinder())
-                val reply = Parcel.obtain()
-                try {
-                    data.writeInterfaceToken(IShellTransitions.DESCRIPTOR)
-                    data.writeTypedObject(remoteTransition, 0)
-                    transitions.asBinder().transact(
-                        LC_TRANSACTION_registerRemote,
-                        data,
-                        reply,
-                        0,
-                    )
-                    reply.readException()
-                } finally {
-                    reply.recycle()
-                    data.recycle()
+            val transitions = shellTransitions
+            if (transitions != null) {
+                if (Utilities.ATLEAST_CINNAMON_BUN &&
+                    attachFilterToRemoteTransition(remoteTransition, filter)
+                ) {
+                    val data = Parcel.obtain(transitions.asBinder())
+                    val reply = Parcel.obtain()
+                    try {
+                        data.writeInterfaceToken(IShellTransitions.DESCRIPTOR)
+                        data.writeTypedObject(remoteTransition, 0)
+                        transitions.asBinder().transact(
+                            LC_TRANSACTION_registerRemote,
+                            data,
+                            reply,
+                            0,
+                        )
+                        reply.readException()
+                    } finally {
+                        reply.recycle()
+                        data.recycle()
+                    }
+                } else {
+                    transitions.registerRemote(filter, remoteTransition)
                 }
-            } else {
-                transitions.registerRemote(filter, remoteTransition)
             }
         }
         remoteTransitions.putIfAbsent(remoteTransition, filter)
