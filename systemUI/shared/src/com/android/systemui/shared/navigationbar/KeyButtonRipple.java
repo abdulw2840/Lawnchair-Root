@@ -105,11 +105,18 @@ public class KeyButtonRipple extends Drawable {
         mMaxWidthResource = maxWidthResource;
         mMaxWidth = ctx.getResources().getDimensionPixelSize(maxWidthResource);
         mTargetView = targetView;
-        if ((VERSION.SDK_INT_FULL >= 3600001) && Flags.viewconfigurationApis()) {
-            mTapTimeoutMillis = ViewConfiguration.get(mTargetView.getContext()).getTapTimeoutMillis();
-        } else {
-            mTapTimeoutMillis = ViewConfiguration.getTapTimeout();
+        int tapTimeoutMillis = ViewConfiguration.getTapTimeout();
+        if (VERSION.SDK_INT_FULL >= 3600001) {
+            try {
+                if (Flags.viewconfigurationApis()) {
+                    tapTimeoutMillis =
+                            ViewConfiguration.get(mTargetView.getContext()).getTapTimeoutMillis();
+                }
+            } catch (NoClassDefFoundError | NoSuchMethodError ignored) {
+                // Flags moved under hidden_from_bootclasspath in Android 17 (API 37)
+            }
         }
+        mTapTimeoutMillis = tapTimeoutMillis;
     }
 
     public void updateResources() {
