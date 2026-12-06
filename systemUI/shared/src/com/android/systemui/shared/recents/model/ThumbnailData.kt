@@ -21,9 +21,11 @@ import android.graphics.Bitmap
 import android.graphics.Bitmap.Config.ARGB_8888
 import android.graphics.Color
 import android.graphics.Rect
+import android.os.Build
 import android.util.Log
 import android.view.WindowInsetsController.Appearance
 import android.window.TaskSnapshot
+import java.lang.reflect.Method
 
 /** Data for a single thumbnail. */
 data class ThumbnailData(
@@ -45,19 +47,44 @@ data class ThumbnailData(
     }
 
     companion object {
+        private val wrapToBitmapMethod: Method? by lazy {
+            try {
+                TaskSnapshot::class.java.getMethod("wrapToBitmap")
+            } catch (_: Throwable) {
+                null
+            }
+        }
+
+        private val closeBufferMethod: Method? by lazy {
+            try {
+                TaskSnapshot::class.java.getMethod("closeBuffer")
+            } catch (_: Throwable) {
+                null
+            }
+        }
+
         private fun makeThumbnail(snapshot: TaskSnapshot): Bitmap {
             var thumbnail: Bitmap? = null
             try {
-                snapshot.hardwareBuffer?.use { buffer ->
-                    thumbnail = Bitmap.wrapHardwareBuffer(buffer, snapshot.colorSpace)
+                if (Build.VERSION.SDK_INT >= 37) {
+                    thumbnail = wrapToBitmapMethod?.invoke(snapshot) as? Bitmap
+                    if (thumbnail != null) {
+                        try {
+                            closeBufferMethod?.invoke(snapshot)
+                        } catch (_: Throwable) {}
+                    }
                 }
-            } catch (ex: IllegalArgumentException) {
+                if (thumbnail == null) {
+                    snapshot.hardwareBuffer?.use { buffer ->
+                        thumbnail = Bitmap.wrapHardwareBuffer(buffer, snapshot.colorSpace)
+                    }
+                }
+            } catch (ex: Throwable) {
                 // TODO(b/157562905): Workaround for a crash when we get a snapshot without this
                 // state
                 Log.e(
                     "ThumbnailData",
-                    "Unexpected snapshot without USAGE_GPU_SAMPLED_IMAGE: " +
-                        "${snapshot.hardwareBuffer}",
+                    "Unexpected snapshot failure while creating thumbnail bitmap",
                     ex,
                 )
             }

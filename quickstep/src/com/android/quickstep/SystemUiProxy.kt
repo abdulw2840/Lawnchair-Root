@@ -401,7 +401,26 @@ class SystemUiProxy @Inject constructor(@ApplicationContext private val context:
             { "Failed call onOverviewShown from: ${(if (fromHome) "home" else "app")}" },
             tag = tag,
         ) {
-            systemUiProxy?.onOverviewShown(fromHome)
+            val proxy = systemUiProxy
+            if (proxy != null) {
+                if (Utilities.ATLEAST_CINNAMON_BUN) {
+                    val data = Parcel.obtain(proxy.asBinder())
+                    try {
+                        data.writeInterfaceToken(ISystemUiProxy.DESCRIPTOR)
+                        data.writeInt(0 /* DEFAULT_DISPLAY */)
+                        proxy.asBinder().transact(
+                            LC_TRANSACTION_onOverviewShown_CinnamonBun,
+                            data,
+                            null,
+                            IBinder.FLAG_ONEWAY,
+                        )
+                    } finally {
+                        data.recycle()
+                    }
+                } else {
+                    proxy.onOverviewShown(fromHome)
+                }
+            }
         }
 
     @MainThread
@@ -1592,7 +1611,10 @@ class SystemUiProxy @Inject constructor(@ApplicationContext private val context:
             IBinder.FIRST_CALL_TRANSACTION + 1
 
         /** LC-Note: ISystemUiProxy.onBackEvent binder code */
-        private const val LC_TRANSACTION_onBackEvent = 44
+        private const val LC_TRANSACTION_onBackEvent = 45
+
+        /** LC-Note: Android 17 ISystemUiProxy.onOverviewShown(int displayId) binder code */
+        private const val LC_TRANSACTION_onOverviewShown_CinnamonBun = 62
 
         /** LC-Note: Should use AOSP 16.0 recents transition AIDL? */
         private fun usesAOSPBaklavaInitialRecentsTransitionAidl(): Boolean {

@@ -20,8 +20,7 @@ import android.app.TaskInfo
 import android.content.Context
 import android.os.SystemProperties
 import android.util.IndentingPrintWriter
-import android.window.DesktopExperienceFlags
-import android.window.DesktopModeFlags
+// Desktop flags replaced by ShellDesktopFlagsCompat for Android 17 safety
 import com.android.internal.R
 import com.android.internal.annotations.VisibleForTesting
 import com.android.wm.shell.shared.desktopmode.DesktopConfigImpl.Companion.WINDOW_DECOR_PRE_WARM_SIZE
@@ -37,7 +36,7 @@ class DesktopConfigImpl(
 
     override val shouldMaximizeWhenDragToTopEdge: Boolean
         get() {
-            if (!DesktopExperienceFlags.ENABLE_DRAG_TO_MAXIMIZE.isTrue) return false
+            if (!ShellDesktopFlagsCompat.isExperienceFlagTrue("ENABLE_DRAG_TO_MAXIMIZE")) return false
             return SystemProperties.getBoolean(
                 ENABLE_DRAG_TO_MAXIMIZE_SYS_PROP,
                 context.getResources().getBoolean(R.bool.config_dragToMaximizeInDesktopMode),
@@ -57,7 +56,7 @@ class DesktopConfigImpl(
 
     override val windowDecorScvhPoolSize: Int
         get() {
-            if (!DesktopModeFlags.ENABLE_DESKTOP_WINDOWING_SCVH_CACHE.isTrue) return 0
+            if (!ShellDesktopFlagsCompat.isModeFlagTrue("ENABLE_DESKTOP_WINDOWING_SCVH_CACHE")) return 0
 
             if (maxTaskLimit > 0) return maxTaskLimit
 
@@ -84,7 +83,7 @@ class DesktopConfigImpl(
     override fun shouldSetBackground(taskInfo: TaskInfo): Boolean =
         taskInfo.isFreeform &&
             (!isVeiledResizeEnabled ||
-                DesktopModeFlags.ENABLE_OPAQUE_BACKGROUND_FOR_TRANSPARENT_WINDOWS.isTrue)
+                ShellDesktopFlagsCompat.isModeFlagTrue("ENABLE_OPAQUE_BACKGROUND_FOR_TRANSPARENT_WINDOWS"))
 
     override val maxTaskLimit: Int =
         SystemProperties.getInt(

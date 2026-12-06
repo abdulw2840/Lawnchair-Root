@@ -19,9 +19,8 @@ package com.android.wm.shell.shared.pip
 import android.app.AppGlobals
 import android.content.pm.PackageManager
 import android.os.Build
-import android.util.Log
-import android.window.DesktopExperienceFlags.ENABLE_DESKTOP_WINDOWING_PIP
 import com.android.wm.shell.Flags
+import com.android.wm.shell.shared.desktopmode.ShellDesktopFlagsCompat
 
 class PipFlags {
     companion object {
@@ -34,12 +33,12 @@ class PipFlags {
          *
          * Note when an exception occurred it will default to false
         */
-        private val enableDesktopWindowingPipCompat = Build.VERSION.SDK_INT >= 36 && Build.VERSION.SDK_INT_FULL >= 3600001 && try { // Literal int because https://github.com/LawnchairLauncher/lawnchair/issues/6817
-            ENABLE_DESKTOP_WINDOWING_PIP.isTrue
-        } catch (e: Exception) {
-            Log.d("LC-PipFlags", "Failed to get ENABLE_DESKTOP_WINDOWING_PIP flag, defaulting to false", e)
-            false
-        }
+        private val enableDesktopWindowingPipCompat =
+            Build.VERSION.SDK_INT >= 36 && Build.VERSION.SDK_INT_FULL >= 3600001 &&
+                ShellDesktopFlagsCompat.isExperienceFlagTrue(
+                    "ENABLE_DESKTOP_WINDOWING_PIP",
+                    fallback = false,
+                )
 
 
         /**
