@@ -59,24 +59,52 @@ class HomeVisibilityState {
                         ) {
                             data.enforceInterface(IHomeTransitionListener.DESCRIPTOR)
                             val isVisible = data.readBoolean()
-                            if (data.dataAvail() > 0) {
-                                data.readBoolean() // keyguardGoingAwayOrWaking
-                            }
-                            if (data.dataAvail() > 0) {
-                                data.readBoolean() // behindDesktop
-                            }
+                            val keyguardGoingAwayOrWaking =
+                                if (data.dataAvail() > 0) {
+                                    data.readBoolean()
+                                } else {
+                                    false
+                                }
+                            val behindDesktop =
+                                if (data.dataAvail() > 0) {
+                                    data.readBoolean()
+                                } else {
+                                    false
+                                }
                             data.enforceNoDataAvail()
-                            onHomeVisibilityChanged(isVisible)
+                            onHomeVisibilityChanged(
+                                isVisible,
+                                keyguardGoingAwayOrWaking,
+                                behindDesktop,
+                            )
                             return true
                         }
                         return super.onTransact(code, data, reply, flags)
                     }
 
                     override fun onHomeVisibilityChanged(isVisible: Boolean) {
+                        onHomeVisibilityChanged(
+                            isVisible,
+                            keyguardGoingAwayOrWaking = false,
+                            behindDesktop = false,
+                        )
+                    }
+
+                    private fun onHomeVisibilityChanged(
+                        isVisible: Boolean,
+                        keyguardGoingAwayOrWaking: Boolean,
+                        behindDesktop: Boolean,
+                    ) {
                         Utilities.postAsyncCallback(Executors.MAIN_EXECUTOR.handler) {
                             isHomeVisible = isVisible
                             val copiedListeners = listeners.toSet()
-                            copiedListeners.forEach { it.onHomeVisibilityChanged(isVisible) }
+                            copiedListeners.forEach {
+                                it.onHomeVisibilityChanged(
+                                    isVisible,
+                                    keyguardGoingAwayOrWaking,
+                                    behindDesktop,
+                                )
+                            }
                         }
                     }
 
@@ -114,6 +142,14 @@ class HomeVisibilityState {
 
     interface VisibilityChangeListener {
         fun onHomeVisibilityChanged(isVisible: Boolean)
+
+        fun onHomeVisibilityChanged(
+            isVisible: Boolean,
+            keyguardGoingAwayOrWaking: Boolean,
+            behindDesktop: Boolean,
+        ) {
+            onHomeVisibilityChanged(isVisible)
+        }
     }
 
     override fun toString() = "{HomeVisibilityState isHomeVisible=$isHomeVisible}"

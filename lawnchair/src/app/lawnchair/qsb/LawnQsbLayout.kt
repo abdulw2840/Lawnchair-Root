@@ -111,7 +111,7 @@ class LawnQsbLayout(context: Context, attrs: AttributeSet?) : FrameLayout(contex
                                         searchUiManager.editText?.showKeyboard()
                                         launcher.animateToAllApps()
                                     } else {
-                                        searchProvider.launch(launcher)
+                                        searchProvider.launch(launcher, this@LawnQsbLayout)
                                     }
                                 }
                             },
@@ -119,9 +119,14 @@ class LawnQsbLayout(context: Context, attrs: AttributeSet?) : FrameLayout(contex
                             onStartIconClick = null,
                             onEndIconClick = { id ->
                                 runCatching {
+                                    val launcher = context.launcher
                                     when (id) {
-                                        QsbIconId.MIC -> voiceIntent?.let { context.startActivity(it) }
-                                        QsbIconId.LENS -> lensIntent?.let { context.startActivity(it) }
+                                        QsbIconId.MIC -> voiceIntent?.let {
+                                            launcher.startActivitySafely(this@LawnQsbLayout, it, null)
+                                        }
+                                        QsbIconId.LENS -> lensIntent?.let {
+                                            launcher.startActivitySafely(this@LawnQsbLayout, it, null)
+                                        }
                                         else -> null
                                     }
                                 }

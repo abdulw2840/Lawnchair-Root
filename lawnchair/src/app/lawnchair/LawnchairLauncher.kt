@@ -24,6 +24,7 @@ import android.graphics.RectF
 import android.graphics.drawable.Drawable
 import android.os.Build
 import android.os.Bundle
+import android.util.Log
 import android.util.Pair
 import android.view.Display
 import android.view.View
@@ -447,7 +448,8 @@ class LawnchairLauncher : QuickstepLauncher() {
     override fun getActivityLaunchOptions(v: View?, item: ItemInfo?): ActivityOptionsWrapper {
         return runCatching {
             super.getActivityLaunchOptions(v, item)
-        }.getOrElse {
+        }.getOrElse { error ->
+            Log.w("LawnchairLauncher", "getActivityLaunchOptions fell back to default for view=$v item=$item", error)
             getActivityLaunchOptionsDefault(v)
         }
     }

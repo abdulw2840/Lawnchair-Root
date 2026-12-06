@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import android.util.AttributeSet
 import android.util.Log
+import android.view.View
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -109,12 +110,12 @@ class SearchResultRightLeftIcon(context: Context, attrs: AttributeSet?) :
             val number = target.searchAction?.subtitle.toString()
             message.setOnClickListener {
                 defSmsAppInfo?.let { appInfo ->
-                    launchApp(appInfo.packageName, number)
+                    launchApp(appInfo.packageName, number, it)
                 }
             }
             call.setOnClickListener {
                 defPhoneAppInfo?.let { appInfo ->
-                    launchApp(appInfo.packageName, number)
+                    launchApp(appInfo.packageName, number, it)
                 }
             }
         }
@@ -131,12 +132,14 @@ class SearchResultRightLeftIcon(context: Context, attrs: AttributeSet?) :
 
         if (shouldHandleClick(target)) {
             setOnClickListener {
-                target.searchAction?.intent?.let { intent -> handleSearchTargetClick(context, intent) }
+                target.searchAction?.intent?.let { intent ->
+                    handleSearchTargetClick(context, intent, this@SearchResultRightLeftIcon)
+                }
             }
         }
     }
 
-    private fun launchApp(packageName: String, phoneNumber: String? = null) {
+    private fun launchApp(packageName: String, phoneNumber: String? = null, sourceView: View? = null) {
         val packageManager = context.packageManager
         val launchIntent = packageManager.getLaunchIntentForPackage(packageName)
 
@@ -145,11 +148,11 @@ class SearchResultRightLeftIcon(context: Context, attrs: AttributeSet?) :
             val smsIntent = Intent(Intent.ACTION_VIEW)
             smsIntent.data = Uri.parse("smsto:$phoneNumber")
             smsIntent.putExtra("address", phoneNumber)
-            handleSearchTargetClick(context, smsIntent)
+            handleSearchTargetClick(context, smsIntent, sourceView)
         } else if (packageName == defPhoneAppInfo?.packageName && phoneNumber != null) {
             val phoneIntent = Intent(Intent.ACTION_DIAL)
             phoneIntent.data = Uri.parse("tel:$phoneNumber")
-            handleSearchTargetClick(context, phoneIntent)
+            handleSearchTargetClick(context, phoneIntent, sourceView)
         }
     }
 }

@@ -119,6 +119,14 @@ class BcSmartspaceView @JvmOverloads constructor(
         pivotY = smartspaceHeight.toFloat() / 2f
     }
 
+    fun setSelectedPage(selectedPage: Int) {
+        if (::viewPager.isInitialized && selectedPage in 0 until adapter.count) {
+            viewPager.setCurrentItem(selectedPage, false)
+        }
+    }
+
+    fun getSelectedPage(): Int = if (::viewPager.isInitialized) viewPager.currentItem else 0
+
     override fun setOnLongClickListener(l: OnLongClickListener?) {
         viewPager.setOnLongClickListener(l)
     }

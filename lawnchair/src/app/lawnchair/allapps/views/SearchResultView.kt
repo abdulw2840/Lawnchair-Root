@@ -3,6 +3,7 @@ package app.lawnchair.allapps.views
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.view.View
 import android.widget.Toast
 import app.lawnchair.search.adapter.CONTACT
 import app.lawnchair.search.adapter.FILES
@@ -11,6 +12,7 @@ import app.lawnchair.search.adapter.START_PAGE
 import app.lawnchair.search.adapter.SearchTargetCompat
 import app.lawnchair.search.adapter.WEB_SUGGESTION
 import com.android.app.search.LayoutType
+import com.android.launcher3.views.ActivityContext
 
 sealed interface SearchResultView {
 
@@ -46,9 +48,18 @@ sealed interface SearchResultView {
             targetCompat.resultType != SearchTargetCompat.RESULT_TYPE_SHORTCUT
     }
 
-    fun handleSearchTargetClick(context: Context, searchTargetIntent: Intent) {
+    fun handleSearchTargetClick(
+        context: Context,
+        searchTargetIntent: Intent,
+        sourceView: View? = null,
+    ) {
         searchTargetIntent.resolveActivity(context.packageManager)?.let {
-            context.startActivity(searchTargetIntent)
+            val activityContext = ActivityContext.lookupContextNoThrow(context)
+            if (activityContext != null) {
+                activityContext.startActivitySafely(sourceView, searchTargetIntent, null)
+            } else {
+                context.startActivity(searchTargetIntent)
+            }
         } ?: run {
             Toast.makeText(context, "No app found to handle this action", Toast.LENGTH_SHORT).show()
         }

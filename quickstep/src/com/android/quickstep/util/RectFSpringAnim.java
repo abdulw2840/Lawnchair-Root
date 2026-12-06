@@ -585,6 +585,20 @@ public class RectFSpringAnim extends ReleaseCheck {
     }
 
     /**
+     * Spring configuration parameters for widgets.
+     */
+    public static class WidgetSpringConfig extends DefaultSpringConfig {
+        public WidgetSpringConfig(Context context, DeviceProfile deviceProfile,
+                RectF startRect, RectF targetRect) {
+            super(context, deviceProfile, startRect, targetRect);
+            ResourceProvider rp = DynamicResource.provider(context);
+            stiffnessX = rp.getFloat(R.dimen.widget_x_stiffness);
+            stiffnessY = rp.getFloat(R.dimen.widget_y_stiffness);
+            rectStiffness = rp.getFloat(R.dimen.widget_rect_scale_stiffness);
+        }
+    }
+
+    /**
      * Spring configuration parameters for Taskbar/Hotseat items on devices that have a taskbar.
      */
     public static class TaskbarHotseatSpringConfig extends SpringConfig {

@@ -423,4 +423,10 @@ public interface FeatureFlags {
 
 
     boolean workSchedulerInWorkProfile();
+
+    boolean allAppsSurface();
+
+    boolean appLaunchBlur();
+
+    boolean fallbackRevealAnimation();
 }

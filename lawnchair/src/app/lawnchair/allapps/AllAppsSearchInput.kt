@@ -228,7 +228,7 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
                         {
                             val launcher = context.launcher
                             launcher.lifecycleScope.launch {
-                                searchProvider.launch(launcher)
+                                searchProvider.launch(launcher, this@AllAppsSearchInput)
                             }
                         }
                     } else {
@@ -236,9 +236,13 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
                     },
                     onEndIconClick = { id ->
                         when (id) {
-                            QsbIconId.MIC -> voiceIntent?.let { context.startActivity(it) }
+                            QsbIconId.MIC -> voiceIntent?.let {
+                                context.launcher.startActivitySafely(this@AllAppsSearchInput, it, null)
+                            }
 
-                            QsbIconId.LENS -> lensIntent?.let { context.startActivity(it) }
+                            QsbIconId.LENS -> lensIntent?.let {
+                                context.launcher.startActivitySafely(this@AllAppsSearchInput, it, null)
+                            }
 
                             QsbIconId.CLEAR -> {
                                 input.reset()

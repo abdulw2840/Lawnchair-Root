@@ -25,7 +25,7 @@ class SmartspaceViewContainer @JvmOverloads constructor(
 ) : FrameLayout(context, attrs) {
 
     private val longPressHelper = CheckLongPressHelper(this) { performLongClick() }
-    private val smartspaceView: View
+    val smartspaceView: View
 
     init {
         val inflater = LayoutInflater.from(context)

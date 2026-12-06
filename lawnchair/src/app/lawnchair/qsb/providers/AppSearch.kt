@@ -1,5 +1,6 @@
 package app.lawnchair.qsb.providers
 
+import android.view.View
 import app.lawnchair.animateToAllApps
 import app.lawnchair.qsb.ThemingMethod
 import com.android.launcher3.Launcher
@@ -14,7 +15,7 @@ data object AppSearch : QsbSearchProvider(
     website = "",
     type = QsbSearchProviderType.LOCAL,
 ) {
-    override suspend fun launch(launcher: Launcher, forceWebsite: Boolean) {
+    override suspend fun launch(launcher: Launcher, forceWebsite: Boolean, sourceView: View?) {
         launcher.animateToAllApps()
         val searchUiManager = launcher.appsView.searchUiManager
         searchUiManager.setDirectFocus(true)

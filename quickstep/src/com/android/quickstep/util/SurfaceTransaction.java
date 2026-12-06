@@ -137,6 +137,24 @@ public class SurfaceTransaction {
             mTransaction.remove(mSurface);
             return this;
         }
+
+        /**
+         * @param color The RGB color components to apply to the surface.
+         * @return this Builder
+         */
+        public SurfaceProperties setColor(float[] color) {
+            mTransaction.setColor(mSurface, color);
+            return this;
+        }
+
+        /**
+         * @param newParent The new parent surface control.
+         * @return this Builder
+         */
+        public SurfaceProperties reparent(SurfaceControl newParent) {
+            mTransaction.reparent(mSurface, newParent);
+            return this;
+        }
     }
 
     /**
@@ -203,6 +221,16 @@ public class SurfaceTransaction {
 
         @Override
         public SurfaceProperties setRemove() {
+            return this;
+        }
+
+        @Override
+        public SurfaceProperties setColor(float[] color) {
+            return this;
+        }
+
+        @Override
+        public SurfaceProperties reparent(SurfaceControl newParent) {
             return this;
         }
     }

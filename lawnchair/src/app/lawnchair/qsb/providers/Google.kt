@@ -32,12 +32,12 @@ data object Google : QsbSearchProvider(
     supportVoiceIntent = true,
     website = "https://www.google.com/",
 ) {
-    override suspend fun launch(launcher: Launcher, forceWebsite: Boolean) {
+    override suspend fun launch(launcher: Launcher, forceWebsite: Boolean, sourceView: View?) {
         if (!forceWebsite) {
             val pendingIntent = withTimeoutOrNull(2.seconds) {
                 getSearchIntent(launcher).filterNotNull().firstOrNull()
             }
-            val options = ActivityOptions.makeBasic()
+            val options = launcher.getActivityLaunchOptions(sourceView, null).options
             if (Utilities.ATLEAST_U) {
                 options.setPendingIntentBackgroundActivityStartMode(
                     ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED,
@@ -58,7 +58,7 @@ data object Google : QsbSearchProvider(
                 }
             }
         }
-        super.launch(launcher, forceWebsite)
+        super.launch(launcher, forceWebsite, sourceView)
     }
 
     fun getSearchIntent(context: Context): Flow<PendingIntent?> {

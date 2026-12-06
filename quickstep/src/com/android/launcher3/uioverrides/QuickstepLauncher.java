@@ -182,6 +182,7 @@ import com.android.launcher3.util.StartActivityParams;
 import com.android.launcher3.util.TouchController;
 import com.android.launcher3.views.FloatingIconView;
 import com.android.quickstep.LauncherActivityInterface;
+import com.android.quickstep.LauncherUnlockAnimationController;
 import com.android.quickstep.OverviewCommandHelper;
 import com.android.quickstep.OverviewComponentObserver;
 import com.android.quickstep.OverviewComponentObserver.OverviewChangeListener;
@@ -256,6 +257,7 @@ public class QuickstepLauncher extends Launcher implements RecentsViewContainer,
     private HotseatPredictionController mHotseatPredictionController;
     private DepthController mDepthController;
     private QuickstepTransitionManager mAppTransitionManager;
+    private @Nullable LauncherUnlockAnimationController mUnlockAnimationController;
 
     private OverviewActionsView<?> mActionsView;
     private TISBindHelper mTISBindHelper;
@@ -348,6 +350,10 @@ public class QuickstepLauncher extends Launcher implements RecentsViewContainer,
             mAppTransitionManager = buildAppTransitionManager();
             mAppTransitionManager.registerRemoteAnimations();
             mAppTransitionManager.registerRemoteTransitions();
+            mUnlockAnimationController = new LauncherUnlockAnimationController(this);
+            systemUiProxy.setLauncherUnlockAnimationController(
+                    getClass().getName(),
+                    mUnlockAnimationController.getStub());
         }
 
         mTISBindHelper = new TISBindHelper(this, this::onTISConnected);
@@ -607,6 +613,9 @@ public class QuickstepLauncher extends Launcher implements RecentsViewContainer,
     public void onOverlayVisibilityChanged(boolean visible) {
         super.onOverlayVisibilityChanged(visible);
         mIsOverlayVisible = visible;
+        if (mUnlockAnimationController != null) {
+            mUnlockAnimationController.updateSmartspaceState();
+        }
     }
 
     @Override
@@ -658,6 +667,11 @@ public class QuickstepLauncher extends Launcher implements RecentsViewContainer,
 
         if (mLauncherUnfoldAnimationController != null) {
             mLauncherUnfoldAnimationController.onDestroy();
+        }
+
+        if (mUnlockAnimationController != null) {
+            mUnlockAnimationController.onDestroy();
+            mUnlockAnimationController = null;
         }
 
         if (mSplitSelectStateController != null) {
@@ -1633,6 +1647,9 @@ public class QuickstepLauncher extends Launcher implements RecentsViewContainer,
         super.dump(prefix, fd, writer, args);
         if (mDepthController != null) {
             mDepthController.dump(prefix, writer);
+        }
+        if (mUnlockAnimationController != null) {
+            mUnlockAnimationController.dump(prefix, writer);
         }
         RecentsView recentsView = getOverviewPanel();
         writer.println("\nQuickstepLauncher:");

@@ -4,6 +4,7 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.view.View
 import android.widget.Toast
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
@@ -31,15 +32,15 @@ sealed class QsbSearchProvider(
     val sponsored: Boolean = false,
 ) {
 
-    suspend fun launch(launcher: Launcher) {
+    suspend fun launch(launcher: Launcher, sourceView: View? = null) {
         val prefs = PreferenceManager2.getInstance(launcher)
         val forceWebsite = prefs.hotseatQsbForceWebsite.first()
-        launch(launcher, forceWebsite)
+        launch(launcher, forceWebsite, sourceView)
     }
 
-    open suspend fun launch(launcher: Launcher, forceWebsite: Boolean) {
+    open suspend fun launch(launcher: Launcher, forceWebsite: Boolean, sourceView: View? = null) {
         createLaunchIntent(launcher, forceWebsite)
-            ?.let { launcher.startActivity(it) }
+            ?.let { launcher.startActivitySafely(sourceView, it, null) }
     }
 
     private fun createLaunchIntent(context: Context, forceWebsite: Boolean): Intent? {

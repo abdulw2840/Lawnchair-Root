@@ -737,4 +737,19 @@ public final class FeatureFlagsImpl implements FeatureFlags {
         return true;
     }
 
+    @Override
+    public boolean allAppsSurface() {
+        return false;
+    }
+
+    @Override
+    public boolean appLaunchBlur() {
+        return true;
+    }
+
+    @Override
+    public boolean fallbackRevealAnimation() {
+        return true;
+    }
+
 }

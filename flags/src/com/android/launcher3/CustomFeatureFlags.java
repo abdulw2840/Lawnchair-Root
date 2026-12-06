@@ -750,6 +750,24 @@ public class CustomFeatureFlags implements FeatureFlags {
             FeatureFlags::workSchedulerInWorkProfile);
     }
 
+    @Override
+    public boolean allAppsSurface() {
+        return getValue(Flags.FLAG_ALL_APPS_SURFACE,
+            FeatureFlags::allAppsSurface);
+    }
+
+    @Override
+    public boolean appLaunchBlur() {
+        return getValue(Flags.FLAG_APP_LAUNCH_BLUR,
+            FeatureFlags::appLaunchBlur);
+    }
+
+    @Override
+    public boolean fallbackRevealAnimation() {
+        return getValue(Flags.FLAG_FALLBACK_REVEAL_ANIMATION,
+            FeatureFlags::fallbackRevealAnimation);
+    }
+
     public boolean isFlagReadOnlyOptimized(String flagName) {
         if (mReadOnlyFlagsSet.contains(flagName) &&
             isOptimizationEnabled()) {
@@ -873,7 +891,10 @@ public class CustomFeatureFlags implements FeatureFlags {
             Flags.FLAG_TASKBAR_QUIET_MODE_CHANGE_SUPPORT,
             Flags.FLAG_USE_NEW_ICON_FOR_ARCHIVED_APPS,
             Flags.FLAG_USE_SYSTEM_RADIUS_FOR_APP_WIDGETS,
-            Flags.FLAG_WORK_SCHEDULER_IN_WORK_PROFILE
+            Flags.FLAG_WORK_SCHEDULER_IN_WORK_PROFILE,
+            Flags.FLAG_ALL_APPS_SURFACE,
+            Flags.FLAG_APP_LAUNCH_BLUR,
+            Flags.FLAG_FALLBACK_REVEAL_ANIMATION
         );
     }
 
@@ -984,6 +1005,9 @@ public class CustomFeatureFlags implements FeatureFlags {
             Flags.FLAG_USE_NEW_ICON_FOR_ARCHIVED_APPS,
             Flags.FLAG_USE_SYSTEM_RADIUS_FOR_APP_WIDGETS,
             Flags.FLAG_WORK_SCHEDULER_IN_WORK_PROFILE,
+            Flags.FLAG_ALL_APPS_SURFACE,
+            Flags.FLAG_APP_LAUNCH_BLUR,
+            Flags.FLAG_FALLBACK_REVEAL_ANIMATION,
             ""
         )
     );

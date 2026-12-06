@@ -54,19 +54,22 @@ const val TAG = "ScalingWorkspaceRevealAnim"
  * Creates an animation where the workspace and hotseat fade in while revealing from the center of
  * the screen outwards radially. This is used in conjunction with the swipe up to home animation.
  */
-class ScalingWorkspaceRevealAnim(
+class ScalingWorkspaceRevealAnim
+@JvmOverloads
+constructor(
     private val launcher: QuickstepLauncher,
     siblingAnimation: RectFSpringAnim?,
     windowTargetRect: RectF?,
     playAlphaReveal: Boolean = true,
+    playBlur: Boolean = true,
 ) {
     companion object {
-        private const val FADE_DURATION_MS = 180L
-        private const val SCALE_DURATION_MS = 420L
+        private const val FADE_DURATION_MS = 200L
+        private const val SCALE_DURATION_MS = 1000L
         private const val MAX_ALPHA = 1f
         private const val MIN_ALPHA = 0f
         internal const val MAX_SIZE = 1f
-        internal const val MIN_SIZE = 0.93f
+        internal const val MIN_SIZE = 0.85f
 
         /**
          * Custom interpolator for both the home and wallpaper scaling. Necessary because EMPHASIZED
@@ -115,6 +118,8 @@ class ScalingWorkspaceRevealAnim(
         SurfaceTransactionApplier(launcher.dragLayer)
 
     init {
+        cancelAnimations()
+
         // Make sure the starting state is right for the animation.
         val setupConfig = StateAnimationConfig()
         setupConfig.animFlags = SKIP_OVERVIEW.or(SKIP_DEPTH_CONTROLLER).or(SKIP_SCRIM)
@@ -130,14 +135,12 @@ class ScalingWorkspaceRevealAnim(
             LauncherState.BACKGROUND_APP,
             setupConfig,
         )
-        addBlurLayer()
+        if (playBlur) {
+            addBlurLayer()
+        }
 
         val workspace = launcher.workspace
         val hotseat = launcher.hotseat
-
-        // Interrupt the current animation, if any.
-        Animations.cancelOngoingAnimation(workspace)
-        Animations.cancelOngoingAnimation(hotseat)
 
         val fromSize =
             if (workspace.scaleX != MAX_SIZE) {
@@ -189,35 +192,37 @@ class ScalingWorkspaceRevealAnim(
         val transitionConfig = StateAnimationConfig()
         transitionConfig.duration = SCALE_DURATION_MS
 
-        // Match the Wallpaper depth to the rest of the content.
-        transitionConfig.setInterpolator(StateAnimationConfig.ANIM_DEPTH, SCALE_INTERPOLATOR)
-        depthController?.pauseBlursOnWindows(true) // Blurring is handled by the scrim layer.
-        depthController?.stateDepth?.value = LauncherState.BACKGROUND_APP.getDepth(launcher)
-        depthController?.setStateWithAnimation(LauncherState.NORMAL, transitionConfig, animation)
+        if (playBlur) {
+            // Match the Wallpaper depth to the rest of the content.
+            transitionConfig.setInterpolator(StateAnimationConfig.ANIM_DEPTH, SCALE_INTERPOLATOR)
+            depthController?.pauseBlursOnWindows(true) // Blurring is handled by the scrim layer.
+            depthController?.stateDepth?.value = LauncherState.BACKGROUND_APP.getDepth(launcher)
+            depthController?.setStateWithAnimation(LauncherState.NORMAL, transitionConfig, animation)
 
-        // Add a blur animation to the scrim layer.
-        var maxBlurRadius =
-            launcher.resources.getDimensionPixelSize(
-                if (Flags.allAppsBlur() || Flags.enableOverviewBackgroundWallpaperBlur()) {
-                    R.dimen.max_depth_blur_radius_enhanced
-                } else {
-                    R.integer.max_depth_blur_radius
-                }
+            // Add a blur animation to the scrim layer.
+            var maxBlurRadius =
+                launcher.resources.getDimensionPixelSize(
+                    if (Flags.allAppsBlur() || Flags.enableOverviewBackgroundWallpaperBlur()) {
+                        R.dimen.max_depth_blur_radius_enhanced
+                    } else {
+                        R.integer.max_depth_blur_radius
+                    }
+                )
+            val blurAnimator = ValueAnimator.ofFloat(1f, 0f)
+            blurAnimator.setInterpolator(BLUR_INTERPOLATOR)
+            blurAnimator.addUpdateListener {
+                applyBlur(maxBlurRadius * blurAnimator.animatedValue as Float)
+            }
+            animation.add(blurAnimator)
+
+            // Make sure that the contrast scrim animates correctly (alongside the blur) if needed.
+            transitionConfig.setInterpolator(StateAnimationConfig.ANIM_SCRIM_FADE, BLUR_INTERPOLATOR)
+            launcher.workspace.stateTransitionAnimation.setScrim(
+                animation,
+                LauncherState.NORMAL,
+                transitionConfig,
             )
-        val blurAnimator = ValueAnimator.ofFloat(1f, 0f)
-        blurAnimator.setInterpolator(BLUR_INTERPOLATOR)
-        blurAnimator.addUpdateListener {
-            applyBlur(maxBlurRadius * blurAnimator.animatedValue as Float)
         }
-        animation.add(blurAnimator)
-
-        // Make sure that the contrast scrim animates correctly (alongside the blur) if needed.
-        transitionConfig.setInterpolator(StateAnimationConfig.ANIM_SCRIM_FADE, BLUR_INTERPOLATOR)
-        launcher.workspace.stateTransitionAnimation.setScrim(
-            animation,
-            LauncherState.NORMAL,
-            transitionConfig,
-        )
 
         // To avoid awkward jumps in icon position, we want the sibling animation to always be
         // targeting the current position. Since we can't easily access this, instead we calculate
@@ -306,6 +311,12 @@ class ScalingWorkspaceRevealAnim(
         Animations.setOngoingAnimation(launcher.hotseat, animators)
         launcher.stateManager.setCurrentAnimation(animators, LauncherState.NORMAL)
         animators.start()
+    }
+
+    /** Interrupt the currently running animation, if any. */
+    fun cancelAnimations() {
+        Animations.cancelOngoingAnimation(launcher.workspace)
+        Animations.cancelOngoingAnimation(launcher.hotseat)
     }
 
     private fun addBlurLayer() {

@@ -12,6 +12,7 @@ import android.view.View
 import app.lawnchair.smartspace.model.SmartspaceAction
 import com.android.launcher3.R
 import com.android.launcher3.Utilities
+import com.android.launcher3.views.ActivityContext
 
 object BcSmartSpaceUtil {
     fun getIconDrawable(icon: Icon?, context: Context): Drawable? {
@@ -41,10 +42,21 @@ object BcSmartSpaceUtil {
         }
         view.setOnClickListener {
             runCatching {
+                val activityContext = ActivityContext.lookupContextNoThrow(view.context)
                 if (action.intent != null) {
-                    view.context.startActivity(action.intent)
+                    if (activityContext != null) {
+                        activityContext.startActivitySafely(view, action.intent, null)
+                    } else {
+                        view.context.startActivity(action.intent)
+                    }
                 } else if (action.pendingIntent != null) {
-                    if (Utilities.ATLEAST_U) {
+                    if (activityContext != null) {
+                        activityContext.sendPendingIntentWithAnimation(
+                            view,
+                            action.pendingIntent,
+                            null,
+                        )
+                    } else if (Utilities.ATLEAST_U) {
                         action.pendingIntent.send(options.toBundle())
                     } else {
                         action.pendingIntent.send()
@@ -53,6 +65,8 @@ object BcSmartSpaceUtil {
                     action.onClick.run()
                 }
                 onClickListener?.onClick(view)
+            }.onFailure {
+                Log.w(str, "Cannot start activity $action", it)
             }
         }
     }

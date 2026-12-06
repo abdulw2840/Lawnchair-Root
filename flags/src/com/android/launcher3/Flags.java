@@ -213,6 +213,12 @@ public final class Flags {
     public static final String FLAG_USE_SYSTEM_RADIUS_FOR_APP_WIDGETS = "com.android.launcher3.use_system_radius_for_app_widgets";
     /** @hide */
     public static final String FLAG_WORK_SCHEDULER_IN_WORK_PROFILE = "com.android.launcher3.work_scheduler_in_work_profile";
+    /** @hide */
+    public static final String FLAG_ALL_APPS_SURFACE = "com.android.launcher3.all_apps_surface";
+    /** @hide */
+    public static final String FLAG_APP_LAUNCH_BLUR = "com.android.launcher3.app_launch_blur";
+    /** @hide */
+    public static final String FLAG_FALLBACK_REVEAL_ANIMATION = "com.android.launcher3.fallback_reveal_animation";
 
 
     public static boolean accessibilityScrollOnAllapps() {
@@ -842,6 +848,18 @@ public final class Flags {
     public static boolean workSchedulerInWorkProfile() {
         
         return FEATURE_FLAGS.workSchedulerInWorkProfile();
+    }
+
+    public static boolean allAppsSurface() {
+        return FEATURE_FLAGS.allAppsSurface();
+    }
+
+    public static boolean appLaunchBlur() {
+        return FEATURE_FLAGS.appLaunchBlur();
+    }
+
+    public static boolean fallbackRevealAnimation() {
+        return FEATURE_FLAGS.fallbackRevealAnimation();
     }
 
     private static FeatureFlags FEATURE_FLAGS = new FeatureFlagsImpl();

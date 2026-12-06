@@ -114,13 +114,17 @@ class SearchResultIconRow(context: Context, attrs: AttributeSet?) :
         setSubtitleText(target.searchAction?.subtitle, showDelimiter)
         if (shouldHandleClick(target) && !isSmall) {
             setOnClickListener {
-                target.searchAction?.intent?.let { intent -> handleSearchTargetClick(context, intent) }
+                target.searchAction?.intent?.let { intent ->
+                    handleSearchTargetClick(context, intent, this@SearchResultIconRow)
+                }
             }
         }
         if (isSuggestion || isSetting) {
             layoutParams.height = resources.getDimensionPixelSize(R.dimen.search_result_small_row_height)
             setOnClickListener {
-                target.searchAction?.intent?.let { intent -> handleSearchTargetClick(context, intent) }
+                target.searchAction?.intent?.let { intent ->
+                    handleSearchTargetClick(context, intent, this@SearchResultIconRow)
+                }
             }
         }
         if (isCalculator) {

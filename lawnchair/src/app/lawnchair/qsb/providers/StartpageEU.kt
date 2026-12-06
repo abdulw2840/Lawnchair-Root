@@ -1,5 +1,6 @@
 package app.lawnchair.qsb.providers
 
+import android.view.View
 import app.lawnchair.animateToAllApps
 import app.lawnchair.preferences.PreferenceManager
 import app.lawnchair.qsb.ThemingMethod
@@ -16,7 +17,7 @@ data object StartpageEU : QsbSearchProvider(
     type = QsbSearchProviderType.LOCAL,
     sponsored = false,
 ) {
-    override suspend fun launch(launcher: Launcher, forceWebsite: Boolean) {
+    override suspend fun launch(launcher: Launcher, forceWebsite: Boolean, sourceView: View?) {
         val prefs = PreferenceManager.getInstance(launcher)
         val useWebSuggestions = prefs.searchResultStartPageSuggestion.get()
 
@@ -24,7 +25,7 @@ data object StartpageEU : QsbSearchProvider(
             launcher.animateToAllApps()
             launcher.appsView.searchUiManager.editText?.showKeyboard()
         } else {
-            super.launch(launcher, forceWebsite)
+            super.launch(launcher, forceWebsite, sourceView)
         }
     }
 }

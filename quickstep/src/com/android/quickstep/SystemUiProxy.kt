@@ -1073,7 +1073,26 @@ class SystemUiProxy @Inject constructor(@ApplicationContext private val context:
     /** Sets listener to get callbacks when launching a task. */
     fun setStartingWindowListener(listener: IStartingWindowListener?) {
         executeWithErrorLog({ "Failed call setStartingWindowListener" }) {
-            startingWindow?.setStartingWindowListener(listener)
+            val sw = startingWindow
+            if (sw != null) {
+                if (Utilities.ATLEAST_CINNAMON_BUN) {
+                    val data = Parcel.obtain(sw.asBinder())
+                    try {
+                        data.writeInterfaceToken(IStartingWindow.DESCRIPTOR)
+                        data.writeStrongInterface(listener)
+                        sw.asBinder().transact(
+                            LC_TRANSACTION_setStartingWindowListener_CinnamonBun,
+                            data,
+                            null,
+                            IBinder.FLAG_ONEWAY,
+                        )
+                    } finally {
+                        data.recycle()
+                    }
+                } else {
+                    sw.setStartingWindowListener(listener)
+                }
+            }
         }
         startingWindowListener = listener
     }
@@ -1092,11 +1111,10 @@ class SystemUiProxy @Inject constructor(@ApplicationContext private val context:
         controller: ILauncherUnlockAnimationController?,
     ) {
         executeWithErrorLog({ "Failed call setLauncherUnlockAnimationController" }) {
-            // LC-Ignored
-//            sysuiUnlockAnimationController?.apply {
-//                setLauncherUnlockController(activityClass, controller)
-//                controller?.dispatchSmartspaceStateToSysui()
-//            }
+            sysuiUnlockAnimationController?.apply {
+                setLauncherUnlockController(activityClass, controller)
+                controller?.dispatchSmartspaceStateToSysui()
+            }
         }
         launcherActivityClass = activityClass
         launcherUnlockAnimationController = controller
@@ -1108,8 +1126,7 @@ class SystemUiProxy @Inject constructor(@ApplicationContext private val context:
      */
     fun notifySysuiSmartspaceStateUpdated(state: SmartspaceState?) =
         executeWithErrorLog({ "Failed call notifySysuiSmartspaceStateUpdated" }) {
-            // LC-Ignored
-            //sysuiUnlockAnimationController?.onLauncherSmartspaceStateUpdated(state)
+            sysuiUnlockAnimationController?.onLauncherSmartspaceStateUpdated(state)
         }
 
     //
@@ -1615,6 +1632,9 @@ class SystemUiProxy @Inject constructor(@ApplicationContext private val context:
 
         /** LC-Note: Android 17 ISystemUiProxy.onOverviewShown(int displayId) binder code */
         private const val LC_TRANSACTION_onOverviewShown_CinnamonBun = 62
+
+        /** LC-Note: Android 17 IStartingWindow.setStartingWindowListener binder code */
+        private const val LC_TRANSACTION_setStartingWindowListener_CinnamonBun = 44
 
         /** LC-Note: Should use AOSP 16.0 recents transition AIDL? */
         private fun usesAOSPBaklavaInitialRecentsTransitionAidl(): Boolean {

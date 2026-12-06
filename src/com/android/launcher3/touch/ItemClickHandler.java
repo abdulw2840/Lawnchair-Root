@@ -63,6 +63,7 @@ import com.android.launcher3.model.data.FolderInfo;
 import com.android.launcher3.model.data.ItemInfo;
 import com.android.launcher3.model.data.ItemInfoWithIcon;
 import com.android.launcher3.model.data.LauncherAppWidgetInfo;
+import com.android.launcher3.model.data.SearchActionItemInfo;
 import com.android.launcher3.model.data.WorkspaceItemInfo;
 import com.android.launcher3.pm.InstallSessionHelper;
 import com.android.launcher3.shortcuts.ShortcutKey;
@@ -127,6 +128,8 @@ public class ItemClickHandler {
                             + " package=" + targetPackage);
                 }
             }
+        } else if (tag instanceof SearchActionItemInfo) {
+            onClickSearchAction(v, (SearchActionItemInfo) tag, launcher);
         } else if (tag instanceof ItemClickProxy) {
             ((ItemClickProxy) tag).onItemClicked(v);
         }
@@ -377,6 +380,19 @@ public class ItemClickHandler {
 
         // Start activities
         startAppShortcutOrInfoActivity(v, shortcut, launcher);
+    }
+
+    /**
+     * Handles clicking a search action item via pending intent or activity intent so launch
+     * animations run through Launcher's transition path.
+     */
+    private static void onClickSearchAction(
+            View v, SearchActionItemInfo item, Launcher launcher) {
+        if (item.getPendingIntent() != null) {
+            launcher.sendPendingIntentWithAnimation(v, item.getPendingIntent(), item);
+        } else if (item.getIntent() != null) {
+            startAppShortcutOrInfoActivity(v, item, launcher);
+        }
     }
 
     private static void startAppShortcutOrInfoActivity(View v, ItemInfo item, Launcher launcher) {
